@@ -14,7 +14,8 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:#050504;color:var(--paper);font-family:"Noto Serif SC","Source Han Serif SC","Songti SC",serif;overscroll-behavior-y:none}
-  body{height:520vh;overflow-x:hidden}
+  /* 总览只保留两屏高度：标题到地图约半屏完成，避免手机端拖动几十次。 */
+  body{height:200vh;overflow-x:hidden}
   .shell{
     position:fixed;inset:0;display:grid;place-items:center;padding:24px;pointer-events:none;
     background:radial-gradient(circle at 50% 44%,#17130e 0,#080706 48%,#020202 100%);
@@ -35,10 +36,8 @@
   .backdrop,.veil,.maptexture,.fog,.riverLayer,.particleLayer,.chapters,.titleWrap,.micro,.hud{position:absolute;inset:0}
   .backdrop{z-index:0}
   .bg{position:absolute;inset:-3%;background-size:cover;background-position:center;opacity:0;filter:brightness(.46) saturate(.72) sepia(.14) blur(.6px);transform:scale(1.06);will-change:opacity,transform,filter}
-  .bg1{background-image:url('assets/keyframe-1.png')}
-  .bg2{background-image:url('assets/keyframe-2.png')}
-  .bg3{background-image:url('assets/keyframe-3.png')}
-  .bg4{background-image:url('assets/keyframe-4.png')}
+  /* 背景图改为进入总览后再注入，首屏加载不再同时解码四张大图。 */
+  .bg1,.bg2,.bg3,.bg4{background-image:none}
   .veil{z-index:1;background:
       linear-gradient(to bottom,rgba(5,4,3,.30),rgba(5,4,3,.08) 35%,rgba(5,4,3,.35) 78%,rgba(3,3,3,.72)),
       radial-gradient(circle at 50% 47%,transparent 0 28%,rgba(0,0,0,.24) 72%,rgba(0,0,0,.67) 100%);
@@ -67,8 +66,8 @@
   }
   .glyph::after{content:"";position:absolute;inset:4% 10%;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);mix-blend-mode:overlay;opacity:.3}
 
-  .particleLayer{z-index:8;pointer-events:none;opacity:0;filter:drop-shadow(0 0 7px rgba(240,202,126,.72));will-change:opacity}
-  .particle{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:50%;background:radial-gradient(circle,#fff4c9 0 22%,#e6b766 48%,transparent 76%);will-change:transform,opacity}
+  .particleLayer{z-index:8;pointer-events:none;opacity:0;filter:drop-shadow(0 0 5px rgba(240,202,126,.62));will-change:opacity}
+  .particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:radial-gradient(circle,#fff4c9 0 22%,#e6b766 48%,transparent 76%);will-change:transform,opacity}
   .particle::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:#e9bb6b44;filter:blur(2px)}
 
   .riverLayer{z-index:5;opacity:0;pointer-events:none;filter:drop-shadow(0 0 9px rgba(242,204,128,.45))}
@@ -109,6 +108,12 @@
 
   /* --- 原始加载动画：两岸、桥梁、进度条先完成，再进入 DeepSeek 总览 --- */
   body.loading-mode{height:100vh;overflow:hidden}
+  body.loading-mode .backdrop,body.loading-mode .veil,body.loading-mode .maptexture,body.loading-mode .fog,
+  body.loading-mode .riverLayer,body.loading-mode .particleLayer,body.loading-mode .chapters,body.loading-mode .titleWrap,
+  body.loading-mode .micro,body.loading-mode .hud,
+  body.loading-exiting .backdrop,body.loading-exiting .veil,body.loading-exiting .maptexture,body.loading-exiting .fog,
+  body.loading-exiting .riverLayer,body.loading-exiting .particleLayer,body.loading-exiting .chapters,body.loading-exiting .titleWrap,
+  body.loading-exiting .micro,body.loading-exiting .hud{visibility:hidden}
   .loadingOverlay{position:absolute;inset:0;z-index:50;overflow:hidden;background:#080705;color:#efe2c8;opacity:1;pointer-events:auto;transition:opacity .72s cubic-bezier(.22,1,.36,1),visibility .72s}
   .loadingOverlay.is-dismissed{opacity:0;visibility:hidden;pointer-events:none}
   .loadingScene,.loadingBankLayer,.loadingBridgeMemory,.loadingBridgeMain,.loadingOcclusion{position:absolute;inset:0}
@@ -116,11 +121,9 @@
   .loadingRiver{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:brightness(.9) contrast(1.08) saturate(.78)}
   .loadingBankLayer{z-index:2;filter:brightness(var(--load-bank-light, .78)) contrast(1.07) saturate(.88)}
   .loadingBankLayer::before{position:absolute;z-index:0;inset:0;content:"";opacity:var(--load-bank-underlay,0);background:url('assets/loading/six-chapter-banks-v3.png') center/cover no-repeat;pointer-events:none}
-  .loadingBankPiece{position:absolute;z-index:1;inset:-.4%;transform-origin:center;will-change:transform,opacity}
-  .loadingBankPiece img,.loadingBridgePiece img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
-  .loadingBankPiece img{filter:drop-shadow(0 1px .65px rgba(38,26,14,.96)) drop-shadow(0 -.6px .35px rgba(218,191,143,.2))}
-  .loadingBridgeMemory{z-index:1}.loadingBridgeMain{z-index:3}.loadingBridgePiece{position:absolute;transform-origin:center;will-change:transform,opacity}.loadingBridgePiece img{position:absolute;inset:0;object-fit:contain}.loadingBridgePiece.far{top:33.8%;left:23%;width:54%;aspect-ratio:655/70;filter:brightness(1.08) contrast(.78) saturate(.42) blur(.28px);mix-blend-mode:luminosity}.loadingBridgePiece.memoryLeft{top:43.5%;left:3%;width:17%;aspect-ratio:181/166;filter:brightness(.82) contrast(.9) saturate(.58);mix-blend-mode:luminosity}.loadingBridgePiece.memoryRight{top:45.3%;right:3.5%;width:15%;aspect-ratio:161/132;filter:brightness(.78) contrast(.88) saturate(.52);mix-blend-mode:luminosity}.loadingBridgePiece.main{top:50.5%;left:4%;width:92%;aspect-ratio:988/291;filter:brightness(.9) contrast(1.04) saturate(.72) drop-shadow(0 5px 4px rgba(22,15,8,.46))}
-  .loadingOcclusion{z-index:4;opacity:0;pointer-events:none}.loadingOcclusion img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(var(--load-bank-light,.78)) contrast(1.07) saturate(.88)}.loadingOcclusion .left{clip-path:polygon(0 47%,35% 47%,31% 65%,0 70%)}.loadingOcclusion .right{clip-path:polygon(65% 47%,100% 47%,100% 70%,69% 65%)}
+  .loadingBankPiece{position:absolute;z-index:1;inset:-.4%;transform-origin:center;will-change:transform,opacity;background-repeat:no-repeat;background-position:center;background-size:cover;filter:drop-shadow(0 1px .65px rgba(38,26,14,.96)) drop-shadow(0 -.6px .35px rgba(218,191,143,.2))}
+  .loadingBridgeMemory{z-index:1}.loadingBridgeMain{z-index:3}.loadingBridgePiece{position:absolute;transform-origin:center;will-change:transform,opacity;background-repeat:no-repeat;background-position:center;background-size:contain}.loadingBridgePiece.far{top:33.8%;left:23%;width:54%;aspect-ratio:655/70;filter:brightness(1.08) contrast(.78) saturate(.42) blur(.28px);mix-blend-mode:luminosity}.loadingBridgePiece.memoryLeft{top:43.5%;left:3%;width:17%;aspect-ratio:181/166;filter:brightness(.82) contrast(.9) saturate(.58);mix-blend-mode:luminosity}.loadingBridgePiece.memoryRight{top:45.3%;right:3.5%;width:15%;aspect-ratio:161/132;filter:brightness(.78) contrast(.88) saturate(.52);mix-blend-mode:luminosity}.loadingBridgePiece.main{top:50.5%;left:4%;width:92%;aspect-ratio:988/291;filter:brightness(.9) contrast(1.04) saturate(.72) drop-shadow(0 5px 4px rgba(22,15,8,.46))}
+  .loadingOcclusion{z-index:4;opacity:0;pointer-events:none}.loadingOcclusion::before,.loadingOcclusion::after{content:"";position:absolute;inset:0;background:url('assets/loading/six-chapter-banks-v3.png') center/cover no-repeat;filter:brightness(var(--load-bank-light,.78)) contrast(1.07) saturate(.88)}.loadingOcclusion::before{clip-path:polygon(0 47%,35% 47%,31% 65%,0 70%)}.loadingOcclusion::after{clip-path:polygon(65% 47%,100% 47%,100% 70%,69% 65%)}
   .loadingWash{position:absolute;z-index:5;inset:0;background:rgba(8,6,3,.1);box-shadow:inset 0 70px 72px rgba(0,0,0,.42),inset 0 -95px 84px rgba(0,0,0,.52),inset 36px 0 55px rgba(0,0,0,.24),inset -36px 0 55px rgba(0,0,0,.24);pointer-events:none}
   .loadingBrand{position:absolute;z-index:8;top:16.5%;left:50%;width:88%;transform:translateX(-50%);text-align:center;text-shadow:0 7px 24px rgba(0,0,0,.88)}.loadingBrand .eyebrow{margin:0 0 14px;color:#efe2c89e;font-family:Arial,sans-serif;font-size:9px;letter-spacing:.32em}.loadingBrand h1{display:flex;justify-content:center;gap:0;margin:0;color:#efe2c8;font-size:clamp(49px,14.5vw,66px);font-weight:900;letter-spacing:.035em;line-height:.94}.loadingTitleChar{display:inline-block;will-change:transform}.loadingTitleChar:nth-child(1){animation:loadTitleIn 1.18s cubic-bezier(.18,.82,.19,1) both;--x:-64px;--y:-72px;--r:-2.2deg}.loadingTitleChar:nth-child(2){animation:loadTitleIn 1.18s .055s cubic-bezier(.18,.82,.19,1) both;--x:58px;--y:-84px;--r:1.8deg;margin-right:13px}.loadingTitleChar:nth-child(3){animation:loadTitleIn 1.18s .11s cubic-bezier(.18,.82,.19,1) both;--x:-62px;--y:78px;--r:2deg}.loadingTitleChar:nth-child(4){animation:loadTitleIn 1.18s .165s cubic-bezier(.18,.82,.19,1) both;--x:70px;--y:68px;--r:-2.1deg}@keyframes loadTitleIn{from{transform:translate3d(var(--x),var(--y),0) rotate(var(--r))}to{transform:translate3d(0,0,0) rotate(0)}}
   .loadingSubtitle{margin:18px 0 0;color:#efe2c8d1;font-size:11px;letter-spacing:.23em}
@@ -195,10 +198,7 @@
         <div class="loadingBankLayer" aria-hidden="true"></div>
         <div class="loadingBridgeMemory" aria-hidden="true"></div>
         <div class="loadingBridgeMain" aria-hidden="true"></div>
-        <div class="loadingOcclusion" aria-hidden="true">
-          <img class="left" src="assets/loading/six-chapter-banks-v3.png" alt="" draggable="false" />
-          <img class="right" src="assets/loading/six-chapter-banks-v3.png" alt="" draggable="false" />
-        </div>
+        <div class="loadingOcclusion" aria-hidden="true"></div>
         <div class="loadingWash" aria-hidden="true"></div>
       </div>
       <header class="loadingBrand">
@@ -214,7 +214,7 @@
       <button class="loadingStart" type="button" hidden>开始体验</button>
     </section>
     <div class="backdrop">
-      <div class="bg bg1"></div><div class="bg bg2"></div><div class="bg bg3"></div><div class="bg bg4"></div>
+      <div class="bg bg1" data-bg="assets/keyframe-1.png"></div><div class="bg bg2" data-bg="assets/keyframe-2.png"></div><div class="bg bg3" data-bg="assets/keyframe-3.png"></div><div class="bg bg4" data-bg="assets/keyframe-4.png"></div>
     </div>
     <div class="veil"></div>
     <div class="maptexture"></div>
@@ -255,22 +255,22 @@
       <div class="chapterPaper"></div><div class="chapterVignette"></div>
       <div class="posterCanvas">
         <div class="posterAssembly" aria-hidden="true">
-          <img class="assemblyBase" src="assets/chapter-paper-base-v1.png" alt="" />
-          <img class="assemblyHeadline" src="assets/chapter-headline-print-layer-v1.png" alt="" />
-          <img class="assemblyMap" src="assets/chapter-map-print-layer-v2-no-rifle.png" alt="" />
-          <img class="assemblyCardA" src="assets/chapter-card-zdd-layer-v2.png" alt="" />
-          <img class="assemblyCardB" src="assets/chapter-card-factory-layer-v2.png" alt="" />
-          <img class="assemblyCardC" src="assets/chapter-card-river-layer-v2.png" alt="" />
-          <img class="assemblyCardD" src="assets/chapter-card-rifle-layer-v2.png" alt="" />
+          <img class="assemblyBase" src="assets/chapter-paper-base-v1.png" alt="" loading="lazy" decoding="async" />
+          <img class="assemblyHeadline" src="assets/chapter-headline-print-layer-v1.png" alt="" loading="lazy" decoding="async" />
+          <img class="assemblyMap" src="assets/chapter-map-print-layer-v2-no-rifle.png" alt="" loading="lazy" decoding="async" />
+          <img class="assemblyCardA" src="assets/chapter-card-zdd-layer-v2.png" alt="" loading="lazy" decoding="async" />
+          <img class="assemblyCardB" src="assets/chapter-card-factory-layer-v2.png" alt="" loading="lazy" decoding="async" />
+          <img class="assemblyCardC" src="assets/chapter-card-river-layer-v2.png" alt="" loading="lazy" decoding="async" />
+          <img class="assemblyCardD" src="assets/chapter-card-rifle-layer-v2.png" alt="" loading="lazy" decoding="async" />
           <div class="assemblyRifle">
-            <img class="rifleSegment rifleSegmentA" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
-            <img class="rifleSegment rifleSegmentB" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
-            <img class="rifleSegment rifleSegmentC" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
-            <img class="rifleSegment rifleSegmentD" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
+            <img class="rifleSegment rifleSegmentA" src="assets/chapter-rifle-seal-layer-v3.png" alt="" loading="lazy" decoding="async" />
+            <img class="rifleSegment rifleSegmentB" src="assets/chapter-rifle-seal-layer-v3.png" alt="" loading="lazy" decoding="async" />
+            <img class="rifleSegment rifleSegmentC" src="assets/chapter-rifle-seal-layer-v3.png" alt="" loading="lazy" decoding="async" />
+            <img class="rifleSegment rifleSegmentD" src="assets/chapter-rifle-seal-layer-v3.png" alt="" loading="lazy" decoding="async" />
           </div>
           <img class="assemblyTimeline" src="assets/chapter-timeline-print-layer-v1.png" alt="" />
         </div>
-        <img class="chapterPoster" src="assets/chapter-poster.png" alt="第一章《汉阳铁厂创设纪闻》档案海报" />
+        <img class="chapterPoster" src="assets/chapter-poster.png" alt="第一章《汉阳铁厂创设纪闻》档案海报" loading="lazy" decoding="async" fetchpriority="low" />
         <div class="indexCards" aria-label="第一章档案索引">
           <button class="indexCard cardA" data-detail="zdd" aria-label="查看张之洞档案"><span class="cardArt" aria-hidden="true"></span><span class="cardNo">人物篇 / 01</span><h2>张之洞</h2><p>督鄂兴实业，设厂、开矿、修路。</p><span class="open">点击展开 ＋</span></button>
           <button class="indexCard cardB" data-detail="factory" aria-label="查看汉阳铁厂档案"><span class="cardArt" aria-hidden="true"></span><span class="cardNo">工厂篇 / 02</span><h2>汉阳铁厂</h2><p>铁与钢，在龟山脚下进入机器时代。</p><span class="open">点击展开 ＋</span></button>
@@ -326,6 +326,16 @@
   const detailPanel=q('.detailPanel'), detailNo=q('.detailNo'), detailTitle=q('.detailCard h2'), detailText=q('.detailCard p');
   paths.forEach(p=>{p.style.strokeDasharray='1';p.style.strokeDashoffset='1'});
 
+  // 首屏只先请求第一张背景，其余背景在加载层退出后空闲时注入，避免启动瞬间抢占解码和网络。
+  function hydrateOverviewBackgrounds(){
+    const first=bgs[0];
+    if(first?.dataset.bg) first.style.backgroundImage=`url("${first.dataset.bg}")`;
+    const hydrate=()=>bgs.slice(1).forEach(bg=>{if(bg.dataset.bg)bg.style.backgroundImage=`url("${bg.dataset.bg}")`});
+    if('requestIdleCallback' in window) requestIdleCallback(hydrate,{timeout:1200});
+    else setTimeout(hydrate,120);
+  }
+  hydrateOverviewBackgrounds();
+
   // 旧版开场的加载动画：素材仍然是原来的河面、两岸卡纸和桥梁，
   // 但在这里作为 DeepSeek 总览的前置层运行，加载结束后无缝交给粒子河流。
   const easeOut=t=>1-Math.pow(1-clamp(t),4);
@@ -359,18 +369,16 @@
     {id:'main-d',clipPath:'polygon(59.7% 0,79% 0,78.4% 38%,79.4% 100%,59.9% 100%,58.8% 47%)',start:76,end:95,fromX:22,fromY:1.2,rotate:1.2},
     {id:'main-e',clipPath:'polygon(79.5% 0,100% 0,100% 100%,79.8% 100%,78.8% 38%)',start:82,end:99,fromX:40,fromY:-1.2,rotate:-1.5}
   ];
-  const loadingPhases=[
-    {from:0,to:8,duration:1450},{from:8,to:18,duration:1350},{from:18,to:30,duration:1420},
-    {from:30,to:42,duration:1350},{from:42,to:54,duration:1420},{from:54,to:66,duration:1350},
-    {from:66,to:78,duration:1420},{from:78,to:88,duration:1320},{from:88,to:96,duration:1300},{from:96,to:100,duration:1650}
-  ];
+  // 原来十段相互重置缓动、总时长约 14 秒，手机上会像“按 1% 跳格”。
+  // 改成一个连续时间轴，4.8 秒内平滑完成，桥片仍按自己的区间出现。
+  const loadingPhases=[{from:0,to:100,duration:4800}];
   const loadingBanks=[], loadingMemory=[], loadingMain=[];
   function addLoadingPiece(parent,config,asset,kind){
     const node=document.createElement('div');
     node.className=kind+(config.className?' '+config.className:'');
     node.style.clipPath=config.clipPath;
-    const image=document.createElement('img');image.src=asset;image.alt='';image.draggable=false;
-    node.appendChild(image);parent.appendChild(node);config.node=node;return config;
+    node.style.backgroundImage=`url("${asset}")`;
+    parent.appendChild(node);config.node=node;return config;
   }
   bankFragments.forEach(c=>loadingBanks.push(addLoadingPiece(loadingBankLayer,c,bankAsset,'loadingBankPiece')));
   bridgeMemoryPieces.forEach(c=>loadingMemory.push(addLoadingPiece(loadingBridgeMemory,c,c.asset,'loadingBridgePiece')));
@@ -392,7 +400,9 @@
       c.node.style.opacity=(clamp(local*1.18)*(c.finalOpacity||.97)).toFixed(3);
       c.node.style.transform=`translate3d(${(c.fromX*remaining).toFixed(2)}%,${(c.fromY*remaining).toFixed(2)}%,0) rotate(${(c.rotate*remaining).toFixed(2)}deg) scale(${(.94+local*.06).toFixed(3)})`;
     });
-    loadingFill.style.width=p.toFixed(2)+'%';loadingThumb.style.left=p.toFixed(2)+'%';loadingPercent.textContent=String(Math.round(p)).padStart(3,'0')+'%';
+    loadingFill.style.width=p.toFixed(2)+'%';loadingThumb.style.left=p.toFixed(2)+'%';
+    const whole=Math.round(p);
+    if(whole!==renderLoading.lastWhole){renderLoading.lastWhole=whole;loadingPercent.textContent=String(whole).padStart(3,'0')+'%'}
     if(p>=100){loadingState.textContent='内容加载完成';loadingCopy.textContent='天堑已成通途';loadingOverlay.classList.add('is-ready');loadingStart.hidden=false}
     else {loadingState.textContent='内容加载中';loadingCopy.textContent=p<54?'两岸正在聚合':p<78?'桥梁正在架设':p<96?'通途即将合龙':'通途即将合龙';loadingOverlay.classList.remove('is-ready');loadingStart.hidden=true}
   }
@@ -409,7 +419,7 @@
 
   // 粒子不是独立的装饰：每一颗都采样自“天堑通途”的真实笔画像素，
   // 滚动时从笔画边缘剥离、汇入同一条江流路径。
-  const particleCount=320, particles=[];
+  const particleCount=192, particles=[];
   const glyphChars=['天','堑','通','途'];
   const glyphFontPx=parseFloat(getComputedStyle(glyphs[0]).fontSize)||150;
   function sampleGlyphPixels(char){
@@ -556,7 +566,7 @@
     if(index!==0){const c=chapters[index];c.animate([{transform:c.style.transform},{transform:c.style.transform+' scale(1.06)'},{transform:c.style.transform}],{duration:500,easing:'cubic-bezier(.2,.8,.2,1)'});debug.textContent=`第 ${String(index+1).padStart(2,'0')} 章：互动场景待接入`;return}
     mode='chapter';document.body.classList.add('chapter-mode');document.body.style.height='100vh';document.documentElement.style.setProperty('--p','0');chapterTarget=0;chapterCurrent=0;renderChapter(0);
   }
-  function closeChapter(){mode='overview';document.body.classList.remove('chapter-mode');document.body.style.height='520vh';chapterTarget=0;chapterCurrent=0;window.scrollTo({top:Math.round(target*(document.documentElement.scrollHeight-innerHeight)),behavior:'instant'});renderOverview(current)}
+  function closeChapter(){mode='overview';document.body.classList.remove('chapter-mode');document.body.style.height='200vh';chapterTarget=0;chapterCurrent=0;window.scrollTo({top:Math.round(target*(document.documentElement.scrollHeight-innerHeight)),behavior:'instant'});renderOverview(current)}
   function pushChapter(delta){chapterTarget=clamp(chapterTarget+delta)}
   function chapterWheel(e){if(mode!=='chapter')return;e.preventDefault();pushChapter(e.deltaY/780)}
   function pointerDown(e){if(mode!=='chapter')return;pointerActive=true;pointerY=e.clientY;chapterView.setPointerCapture?.(e.pointerId)}
@@ -565,10 +575,14 @@
   function showDetail(key){const d=details[key];if(!d)return;detailNo.textContent=d.no;detailTitle.textContent=d.title;detailText.textContent=d.text;detailPanel.classList.add('open')}
   function enterOverview(){
     loadingActive=false;
-    document.body.classList.remove('loading-mode');
-    document.body.style.height='520vh';
+    // 先让遮罩完整淡出，再揭开底下的总览标题，避免“天堑通途”出现两层叠影。
+    document.body.classList.add('loading-exiting');
+    document.body.style.height='200vh';
     loadingOverlay.classList.add('is-dismissed');
-    window.scrollTo(0,0);target=0;current=0;updateOverviewTarget();renderOverview(0);
+    window.setTimeout(()=>{
+      document.body.classList.remove('loading-mode','loading-exiting');
+      window.scrollTo(0,0);target=0;current=0;updateOverviewTarget();renderOverview(0);
+    },780);
   }
   function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){current+=(target-current)*k;if(Math.abs(target-current)<.00005)current=target;renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
   addEventListener('scroll',()=>{if(mode==='overview')updateOverviewTarget()},{passive:true});addEventListener('resize',()=>{if(mode==='overview')updateOverviewTarget()});chapterView.addEventListener('wheel',chapterWheel,{passive:false});chapterView.addEventListener('pointerdown',pointerDown);chapterView.addEventListener('pointermove',pointerMove,{passive:false});chapterView.addEventListener('pointerup',pointerUp);chapterView.addEventListener('pointercancel',pointerUp);
