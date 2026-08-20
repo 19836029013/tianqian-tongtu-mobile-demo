@@ -68,7 +68,7 @@
 
   .particleLayer{z-index:8;pointer-events:none;opacity:0;filter:drop-shadow(0 0 5px rgba(240,202,126,.62));will-change:opacity}
   .particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:radial-gradient(circle,#fff4c9 0 22%,#e6b766 48%,transparent 76%);will-change:transform,opacity}
-  .particle::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:#e9bb6b44;filter:blur(2px)}
+  .particle::after{content:"";position:absolute;inset:-2px;border-radius:50%;background:#e9bb6b44;filter:blur(1px)}
 
   .riverLayer{z-index:5;opacity:0;pointer-events:none;filter:drop-shadow(0 0 9px rgba(242,204,128,.45))}
   .riverSvg{width:100%;height:100%;overflow:visible}
@@ -449,7 +449,7 @@
     particles.push({el,seed,group,px:pt[0]*glyphToScreen,py:pt[1]*glyphToScreen,targetT:clamp((i/(particleCount-1))*.98 + (seed-.5)*.035)});
   }
 
-  let mode='overview', current=0, target=0, chapterCurrent=0, chapterTarget=0, last=0;
+  let mode='overview', current=0, target=0, chapterCurrent=0, chapterTarget=0, last=0, lastOverviewRender=-1;
   let pointerActive=false, pointerY=0, wheelLock=false;
   const details={
     zdd:{no:'人物篇 / 01',title:'张之洞',text:'督鄂兴实业，设厂、开矿、修路。铁厂的创设并非孤立的厂务，而是把矿、煤、铁路与江运纳入同一张近代工务网络。'},
@@ -519,6 +519,9 @@
     });
   }
   function renderOverview(p){
+    // 滑动停止后不再重复写入几百个粒子节点，移动时仍保持亚百分比级别的更新。
+    if(Math.abs(p-lastOverviewRender)<.0005)return;
+    lastOverviewRender=p;
     document.documentElement.style.setProperty('--p',p.toFixed(4));
     const vals=[bgOpacity(p,.07,.28),bgOpacity(p,.35,.25),bgOpacity(p,.63,.26),bgOpacity(p,.92,.28)];
     bgs.forEach((b,i)=>{b.style.opacity=(vals[i]*[.42,.42,.50,.34][i]).toFixed(3);b.style.transform=`scale(${1.08-p*.035}) translateY(${(p-.5)*-8}px)`});
@@ -561,12 +564,19 @@
     const cardsT=smooth(invlerp(.55,.90,p));indexCards.forEach((c,i)=>{const dir=[-1,1,-1,1][i],y=[-20,-15,22,17][i];c.style.opacity=cardsT;c.style.transform=`translate(${dir*mix(28,0,cardsT)}px,${mix(y,0,cardsT)}px) rotate(${dir*mix(2.2,0,cardsT)}deg) scale(${mix(.89,1,cardsT)})`;c.style.transitionDelay=`${i*40}ms`});
     const lineT=smooth(invlerp(.72,.98,p));timeline.style.opacity=lineT;timeline.style.transform=`translateY(${mix(18,0,lineT)}px)`;timelineLine.style.setProperty('--chapter-p',`${clamp((p-.72)/.26)*100}%`);chapterHint.style.opacity=p<.67?smooth(invlerp(.23,.43,p))*(1-smooth(invlerp(.50,.67,p))):0;chapterHUD.style.opacity=0;chapterView.style.setProperty('--chapter-p',p.toFixed(3));debug.textContent=`第一章 ${(p*100).toFixed(1)}% · ${mode}`;
   }
-  function updateOverviewTarget(){const max=document.documentElement.scrollHeight-innerHeight;target=max?clamp(scrollY/max):0}
+  // 手机上约 160px（约四厘米）的上滑就完成“天堑通途 → 地图”这一段；
+  // 后半段再把剩余进度均匀展开，避免用户必须反复从屏幕底部起手。
+  function remapOverviewScroll(raw){
+    const max=document.documentElement.scrollHeight-innerHeight;
+    const fastSpan=clamp(160/Math.max(1,max),.14,.24);
+    return raw<=fastSpan?clamp(raw/fastSpan*.5):clamp(.5+(raw-fastSpan)/(1-fastSpan)*.5);
+  }
+  function updateOverviewTarget(){const max=document.documentElement.scrollHeight-innerHeight;const raw=max?clamp(scrollY/max):0;target=remapOverviewScroll(raw)}
   function openChapter(index){
     if(index!==0){const c=chapters[index];c.animate([{transform:c.style.transform},{transform:c.style.transform+' scale(1.06)'},{transform:c.style.transform}],{duration:500,easing:'cubic-bezier(.2,.8,.2,1)'});debug.textContent=`第 ${String(index+1).padStart(2,'0')} 章：互动场景待接入`;return}
     mode='chapter';document.body.classList.add('chapter-mode');document.body.style.height='100vh';document.documentElement.style.setProperty('--p','0');chapterTarget=0;chapterCurrent=0;renderChapter(0);
   }
-  function closeChapter(){mode='overview';document.body.classList.remove('chapter-mode');document.body.style.height='200vh';chapterTarget=0;chapterCurrent=0;window.scrollTo({top:Math.round(target*(document.documentElement.scrollHeight-innerHeight)),behavior:'instant'});renderOverview(current)}
+  function closeChapter(){mode='overview';document.body.classList.remove('chapter-mode');document.body.style.height='200vh';chapterTarget=0;chapterCurrent=0;lastOverviewRender=-1;window.scrollTo({top:Math.round(target*(document.documentElement.scrollHeight-innerHeight)),behavior:'instant'});renderOverview(current)}
   function pushChapter(delta){chapterTarget=clamp(chapterTarget+delta)}
   function chapterWheel(e){if(mode!=='chapter')return;e.preventDefault();pushChapter(e.deltaY/780)}
   function pointerDown(e){if(mode!=='chapter')return;pointerActive=true;pointerY=e.clientY;chapterView.setPointerCapture?.(e.pointerId)}
@@ -581,10 +591,10 @@
     loadingOverlay.classList.add('is-dismissed');
     window.setTimeout(()=>{
       document.body.classList.remove('loading-mode','loading-exiting');
-      window.scrollTo(0,0);target=0;current=0;updateOverviewTarget();renderOverview(0);
+      window.scrollTo(0,0);target=0;current=0;lastOverviewRender=-1;updateOverviewTarget();renderOverview(0);
     },780);
   }
-  function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){current+=(target-current)*k;if(Math.abs(target-current)<.00005)current=target;renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
+  function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){current=target;renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
   addEventListener('scroll',()=>{if(mode==='overview')updateOverviewTarget()},{passive:true});addEventListener('resize',()=>{if(mode==='overview')updateOverviewTarget()});chapterView.addEventListener('wheel',chapterWheel,{passive:false});chapterView.addEventListener('pointerdown',pointerDown);chapterView.addEventListener('pointermove',pointerMove,{passive:false});chapterView.addEventListener('pointerup',pointerUp);chapterView.addEventListener('pointercancel',pointerUp);
   q('.back').addEventListener('click',closeChapter);q('.detailClose').addEventListener('click',()=>detailPanel.classList.remove('open'));detailPanel.addEventListener('click',e=>{if(e.target===detailPanel)detailPanel.classList.remove('open')});indexCards.forEach(c=>c.addEventListener('click',e=>{e.stopPropagation();showDetail(c.dataset.detail)}));chapters.forEach((c,i)=>c.addEventListener('click',()=>openChapter(i)));
   loadingStart.addEventListener('click',enterOverview);
