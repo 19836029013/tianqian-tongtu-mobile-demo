@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>天堑通途 · 总览交互 Demo</title>
+<style>
+  :root{
+    --gold:#d4b47a;
+    --gold-hi:#f1dca9;
+    --ink:#090806;
+    --paper:#e8dcc2;
+    --p:0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#050504;color:var(--paper);font-family:"Noto Serif SC","Source Han Serif SC","Songti SC",serif;overscroll-behavior-y:none}
+  body{height:520vh;overflow-x:hidden}
+  .shell{
+    position:fixed;inset:0;display:grid;place-items:center;padding:24px;pointer-events:none;
+    background:radial-gradient(circle at 50% 44%,#17130e 0,#080706 48%,#020202 100%);
+  }
+  .deviceFrame{position:relative;height:min(calc(100svh - 48px),968px);width:auto;aspect-ratio:511/968;filter:drop-shadow(0 38px 70px rgba(0,0,0,.82));pointer-events:auto}
+  .deviceBezel{position:absolute;z-index:100;inset:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none}
+  .stage{
+    position:absolute;left:11.546%;top:5.992%;width:76.908%;height:88.017%;overflow:hidden;isolation:isolate;
+    border-radius:10.687% / 4.93%;background:#090806;pointer-events:auto;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);
+  }
+  @media(max-width:699px){
+    .shell{display:block;padding:0;background:#090806}
+    .deviceFrame{width:100vw;height:100svh;aspect-ratio:auto;filter:none}
+    .deviceBezel{display:none}
+    .stage{inset:0;width:100%;height:100%;border-radius:0;box-shadow:none}
+  }
+
+  .backdrop,.veil,.maptexture,.fog,.riverLayer,.particleLayer,.chapters,.titleWrap,.micro,.hud{position:absolute;inset:0}
+  .backdrop{z-index:0}
+  .bg{position:absolute;inset:-3%;background-size:cover;background-position:center;opacity:0;filter:brightness(.46) saturate(.72) sepia(.14) blur(.6px);transform:scale(1.06);will-change:opacity,transform,filter}
+  .bg1{background-image:url('assets/keyframe-1.png')}
+  .bg2{background-image:url('assets/keyframe-2.png')}
+  .bg3{background-image:url('assets/keyframe-3.png')}
+  .bg4{background-image:url('assets/keyframe-4.png')}
+  .veil{z-index:1;background:
+      linear-gradient(to bottom,rgba(5,4,3,.30),rgba(5,4,3,.08) 35%,rgba(5,4,3,.35) 78%,rgba(3,3,3,.72)),
+      radial-gradient(circle at 50% 47%,transparent 0 28%,rgba(0,0,0,.24) 72%,rgba(0,0,0,.67) 100%);
+  }
+  .maptexture{z-index:2;opacity:0;background:
+    repeating-linear-gradient(12deg,transparent 0 58px,rgba(208,177,119,.035) 59px 60px),
+    repeating-linear-gradient(102deg,transparent 0 73px,rgba(208,177,119,.025) 74px 75px);
+    mix-blend-mode:screen;transform:scale(1.06)
+  }
+  .fog{z-index:4;pointer-events:none;mix-blend-mode:screen;opacity:.18;filter:blur(18px)}
+  .fog::before,.fog::after{content:"";position:absolute;width:78%;height:24%;border-radius:50%;background:radial-gradient(ellipse,rgba(221,192,137,.18),rgba(221,192,137,.05) 46%,transparent 72%);animation:drift 12s ease-in-out infinite alternate}
+  .fog::before{left:-24%;top:40%}.fog::after{right:-28%;top:58%;animation-delay:-5s}
+  @keyframes drift{to{transform:translate3d(32px,-16px,0) scale(1.1)}}
+
+  .micro{z-index:8;pointer-events:none;color:var(--gold);letter-spacing:.18em}
+  .brand{position:absolute;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:13px;opacity:0;white-space:nowrap;text-shadow:0 0 14px #b7924f55}
+  .brand::before,.brand::after{content:"";display:inline-block;width:26px;height:1px;background:linear-gradient(90deg,transparent,var(--gold));vertical-align:middle;margin:0 12px;opacity:.65}
+  .brand::after{transform:scaleX(-1)}
+
+  .titleWrap{z-index:7;pointer-events:none;display:grid;place-items:center}
+  .glyph{position:absolute;left:50%;top:50%;font-weight:700;line-height:.86;font-size:clamp(118px,35vw,166px);color:transparent;
+    background:linear-gradient(115deg,#84683f 0%,#f2d99d 28%,#a47c46 53%,#f3dba4 77%,#806038 100%);
+    -webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 14px rgba(228,191,115,.16));
+    transform-origin:center;will-change:transform,opacity,filter;
+  }
+  .glyph::after{content:"";position:absolute;inset:4% 10%;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);mix-blend-mode:overlay;opacity:.3}
+
+  .particleLayer{z-index:8;pointer-events:none;opacity:0;filter:drop-shadow(0 0 7px rgba(240,202,126,.72));will-change:opacity}
+  .particle{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:50%;background:radial-gradient(circle,#fff4c9 0 22%,#e6b766 48%,transparent 76%);will-change:transform,opacity}
+  .particle::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:#e9bb6b44;filter:blur(2px)}
+
+  .riverLayer{z-index:5;opacity:0;pointer-events:none;filter:drop-shadow(0 0 9px rgba(242,204,128,.45))}
+  .riverSvg{width:100%;height:100%;overflow:visible}
+  .riverGlow{fill:none;stroke:#d3a85d;stroke-width:8;opacity:.20;stroke-linecap:round}
+  .riverCore{fill:none;stroke:url(#riverGold);stroke-width:2.2;stroke-linecap:round}
+  .riverSpark{fill:none;stroke:#fff1bf;stroke-width:.55;opacity:.85;stroke-linecap:round;stroke-dasharray:1 10}
+
+  .chapters{z-index:6;pointer-events:none}
+  .chapter{position:absolute;width:46%;opacity:0;transform:translateY(18px) scale(.96);will-change:transform,opacity;pointer-events:auto;color:#eadfc8;text-shadow:0 1px 9px #000}
+  .chapter.left{left:5.5%;text-align:left}.chapter.right{right:5.5%;text-align:left}
+  .chapter:nth-child(1){top:13%}.chapter:nth-child(2){top:26%}.chapter:nth-child(3){top:39.5%}.chapter:nth-child(4){top:53%}.chapter:nth-child(5){top:67%}.chapter:nth-child(6){top:81%}
+  .chapter .num{font:500 11px/1 Georgia,serif;letter-spacing:.18em;color:#c9a66b;opacity:.9}
+  .chapter h3{margin:4px 0 3px;font-size:clamp(18px,5.4vw,25px);font-weight:650;letter-spacing:.04em}
+  .chapter p{margin:0;color:#bda989;font-size:10px;letter-spacing:.12em;white-space:nowrap}
+  .chapter .node{position:absolute;width:13px;height:13px;border:1px solid #d6b06e;border-radius:50%;top:12px;background:#1a140d;box-shadow:0 0 0 5px #d6b06e12,0 0 13px #d6b06e3a}
+  .left .node{right:-20px}.right .node{left:-20px}
+  .chapter .thumb{position:absolute;top:-6px;width:66px;height:45px;opacity:.32;filter:grayscale(1) sepia(1) brightness(.72);border-radius:50%;overflow:hidden;mask-image:radial-gradient(ellipse,#000 35%,transparent 73%)}
+  .left .thumb{right:-68px}.right .thumb{left:-68px}
+  .chapter:nth-child(1) .thumb{background:url('assets/keyframe-3.png') 16% 18%/310% auto}
+  .chapter:nth-child(2) .thumb{background:url('assets/keyframe-3.png') 82% 28%/310% auto}
+  .chapter:nth-child(3) .thumb{background:url('assets/keyframe-3.png') 18% 44%/310% auto}
+  .chapter:nth-child(4) .thumb{background:url('assets/keyframe-3.png') 82% 55%/310% auto}
+  .chapter:nth-child(5) .thumb{background:url('assets/keyframe-3.png') 18% 70%/310% auto}
+  .chapter:nth-child(6) .thumb{background:url('assets/keyframe-3.png') 78% 88%/310% auto}
+
+  .hud{z-index:9;pointer-events:none;color:#c9a875}
+  .hint{position:absolute;bottom:max(20px,calc(env(safe-area-inset-bottom) + 16px));left:50%;transform:translateX(-50%);font-size:11px;letter-spacing:.23em;opacity:0;text-align:center;white-space:nowrap}
+  .hint::before{content:"⌃";display:block;font-size:18px;line-height:1;margin-bottom:7px;animation:bob 1.5s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-4px)}}
+  .progress{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:1px;height:42%;background:linear-gradient(#d7b57422,#d7b574aa,#d7b57422);opacity:0}
+  .progress::after{content:"";position:absolute;top:calc(var(--p)*100%);left:50%;width:9px;height:9px;border:1px solid #d8b36e;border-radius:50%;background:#16110b;transform:translate(-50%,-50%);box-shadow:0 0 0 4px #d8b36e10,0 0 12px #d8b36e66}
+  .stageNum{position:absolute;left:16px;top:max(18px,env(safe-area-inset-top));font:500 11px/1 Georgia,serif;letter-spacing:.18em;opacity:0}
+  .stageNum b{font-size:20px;font-weight:500;display:block;margin-bottom:7px}
+
+  .debug{position:fixed;left:12px;bottom:12px;font:12px/1.2 monospace;color:#fff9;background:#0008;border:1px solid #fff2;border-radius:99px;padding:7px 10px;z-index:20;pointer-events:none}
+  body:not(.show-debug) .debug{display:none}
+
+  /* --- 原始加载动画：两岸、桥梁、进度条先完成，再进入 DeepSeek 总览 --- */
+  body.loading-mode{height:100vh;overflow:hidden}
+  .loadingOverlay{position:absolute;inset:0;z-index:50;overflow:hidden;background:#080705;color:#efe2c8;opacity:1;pointer-events:auto;transition:opacity .72s cubic-bezier(.22,1,.36,1),visibility .72s}
+  .loadingOverlay.is-dismissed{opacity:0;visibility:hidden;pointer-events:none}
+  .loadingScene,.loadingBankLayer,.loadingBridgeMemory,.loadingBridgeMain,.loadingOcclusion{position:absolute;inset:0}
+  .loadingScene{overflow:hidden;background:#13100b}
+  .loadingRiver{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:brightness(.9) contrast(1.08) saturate(.78)}
+  .loadingBankLayer{z-index:2;filter:brightness(var(--load-bank-light, .78)) contrast(1.07) saturate(.88)}
+  .loadingBankLayer::before{position:absolute;z-index:0;inset:0;content:"";opacity:var(--load-bank-underlay,0);background:url('assets/loading/six-chapter-banks-v3.png') center/cover no-repeat;pointer-events:none}
+  .loadingBankPiece{position:absolute;z-index:1;inset:-.4%;transform-origin:center;will-change:transform,opacity}
+  .loadingBankPiece img,.loadingBridgePiece img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+  .loadingBankPiece img{filter:drop-shadow(0 1px .65px rgba(38,26,14,.96)) drop-shadow(0 -.6px .35px rgba(218,191,143,.2))}
+  .loadingBridgeMemory{z-index:1}.loadingBridgeMain{z-index:3}.loadingBridgePiece{position:absolute;transform-origin:center;will-change:transform,opacity}.loadingBridgePiece img{position:absolute;inset:0;object-fit:contain}.loadingBridgePiece.far{top:33.8%;left:23%;width:54%;aspect-ratio:655/70;filter:brightness(1.08) contrast(.78) saturate(.42) blur(.28px);mix-blend-mode:luminosity}.loadingBridgePiece.memoryLeft{top:43.5%;left:3%;width:17%;aspect-ratio:181/166;filter:brightness(.82) contrast(.9) saturate(.58);mix-blend-mode:luminosity}.loadingBridgePiece.memoryRight{top:45.3%;right:3.5%;width:15%;aspect-ratio:161/132;filter:brightness(.78) contrast(.88) saturate(.52);mix-blend-mode:luminosity}.loadingBridgePiece.main{top:50.5%;left:4%;width:92%;aspect-ratio:988/291;filter:brightness(.9) contrast(1.04) saturate(.72) drop-shadow(0 5px 4px rgba(22,15,8,.46))}
+  .loadingOcclusion{z-index:4;opacity:0;pointer-events:none}.loadingOcclusion img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(var(--load-bank-light,.78)) contrast(1.07) saturate(.88)}.loadingOcclusion .left{clip-path:polygon(0 47%,35% 47%,31% 65%,0 70%)}.loadingOcclusion .right{clip-path:polygon(65% 47%,100% 47%,100% 70%,69% 65%)}
+  .loadingWash{position:absolute;z-index:5;inset:0;background:rgba(8,6,3,.1);box-shadow:inset 0 70px 72px rgba(0,0,0,.42),inset 0 -95px 84px rgba(0,0,0,.52),inset 36px 0 55px rgba(0,0,0,.24),inset -36px 0 55px rgba(0,0,0,.24);pointer-events:none}
+  .loadingBrand{position:absolute;z-index:8;top:16.5%;left:50%;width:88%;transform:translateX(-50%);text-align:center;text-shadow:0 7px 24px rgba(0,0,0,.88)}.loadingBrand .eyebrow{margin:0 0 14px;color:#efe2c89e;font-family:Arial,sans-serif;font-size:9px;letter-spacing:.32em}.loadingBrand h1{display:flex;justify-content:center;gap:0;margin:0;color:#efe2c8;font-size:clamp(49px,14.5vw,66px);font-weight:900;letter-spacing:.035em;line-height:.94}.loadingTitleChar{display:inline-block;will-change:transform}.loadingTitleChar:nth-child(1){animation:loadTitleIn 1.18s cubic-bezier(.18,.82,.19,1) both;--x:-64px;--y:-72px;--r:-2.2deg}.loadingTitleChar:nth-child(2){animation:loadTitleIn 1.18s .055s cubic-bezier(.18,.82,.19,1) both;--x:58px;--y:-84px;--r:1.8deg;margin-right:13px}.loadingTitleChar:nth-child(3){animation:loadTitleIn 1.18s .11s cubic-bezier(.18,.82,.19,1) both;--x:-62px;--y:78px;--r:2deg}.loadingTitleChar:nth-child(4){animation:loadTitleIn 1.18s .165s cubic-bezier(.18,.82,.19,1) both;--x:70px;--y:68px;--r:-2.1deg}@keyframes loadTitleIn{from{transform:translate3d(var(--x),var(--y),0) rotate(var(--r))}to{transform:translate3d(0,0,0) rotate(0)}}
+  .loadingSubtitle{margin:18px 0 0;color:#efe2c8d1;font-size:11px;letter-spacing:.23em}
+  .loadingPanel{position:absolute;z-index:10;right:7.5%;bottom:7.6%;left:7.5%;padding:12px 2px 10px;border-top:1px solid #efe2c838;border-bottom:1px solid #efe2c81f;background:#07060494;box-shadow:0 12px 30px #0005;backdrop-filter:blur(8px)}.loadingMeta{display:flex;align-items:center;justify-content:space-between;margin:0 1px 12px;color:#efe2c8b3;font-family:Arial,sans-serif;font-size:9px;letter-spacing:.16em}.loadingMeta strong{color:#e7c583;font:500 11px ui-monospace,Consolas,monospace;letter-spacing:.05em}.encodedLoading{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center}.loadingWord{color:#efe2c89e;font-size:12px;font-weight:600;letter-spacing:.08em}.loadingWord.destination{color:rgba(239,226,200,var(--load-dest,.35))}.loadingRail{position:relative;height:12px}.loadingRail::before{position:absolute;top:50%;right:0;left:0;height:1px;background:#efe2c838;content:""}.loadingFill{position:absolute;z-index:1;top:50%;left:0;height:2px;transform:translateY(-50%);background:#d4ad68;box-shadow:0 0 10px #d2a657bd}.loadingThumb{position:absolute;z-index:2;top:50%;width:8px;height:8px;border:1px solid #ffeec9dc;border-radius:50%;transform:translate(-50%,-50%);background:#d9b36d;box-shadow:0 0 12px #d9b36dbd}.loadingCopy{margin:9px 0 0;color:#efe2c894;font-size:10px;letter-spacing:.25em;text-align:center}
+  .loadingStart{position:absolute;z-index:12;top:73.5%;left:50%;min-width:146px;min-height:44px;padding:8px 20px 9px;transform:translate(-50%,-50%);border:0;border-top:1px solid #f4e2bd94;border-bottom:1px solid #f4e2bd66;background:#15110ba0;color:#f2dfb8;box-shadow:0 11px 28px #0009,0 0 20px #be894547;font:700 14px/1.2 inherit;letter-spacing:.28em;text-indent:.28em;text-shadow:0 2px 8px #000e;cursor:pointer;animation:loadingStartIn .8s cubic-bezier(.22,1,.36,1) both}.loadingStart[hidden]{display:none}@keyframes loadingStartIn{from{opacity:0;transform:translate(-50%,calc(-50% + 16px))}to{opacity:1;transform:translate(-50%,-50%)}}
+
+  /* --- 第一章互动档案页 --- */
+  .chapterView{position:absolute;inset:0;z-index:30;display:none;overflow:hidden;background:#17100a;color:#321b0d;pointer-events:none}
+  body.chapter-mode{height:100vh;overflow:hidden}
+  body.chapter-mode .chapterView{display:block;pointer-events:auto}
+  body.chapter-mode .backdrop,body.chapter-mode .veil,body.chapter-mode .maptexture,body.chapter-mode .fog,
+  body.chapter-mode .particleLayer,
+  body.chapter-mode .titleWrap,body.chapter-mode .riverLayer,body.chapter-mode .chapters,body.chapter-mode .micro,
+  body.chapter-mode .hud{opacity:0;pointer-events:none;transition:opacity .35s ease}
+  .chapterPaper{position:absolute;inset:0;background:
+    radial-gradient(ellipse at 50% 37%,rgba(255,238,193,.92),rgba(224,183,119,.92) 46%,rgba(115,68,32,.97) 100%),
+    linear-gradient(135deg,#5b3016,#e5be79 50%,#562d15);}
+  .chapterPaper::before{content:"";position:absolute;inset:0;opacity:.44;background:repeating-linear-gradient(7deg,rgba(50,20,6,.18) 0 1px,transparent 1px 5px),repeating-linear-gradient(93deg,rgba(255,237,191,.11) 0 1px,transparent 1px 9px);mix-blend-mode:multiply}
+  .chapterVignette{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(180deg,#1b0b0590 0%,transparent 16%,transparent 80%,#1b0b05bd 100%),radial-gradient(ellipse at 50% 45%,transparent 44%,#190b0582 100%)}
+  .chapterPoster{display:none}
+  .chapterGrain{position:absolute;inset:0;z-index:2;opacity:.13;pointer-events:none;background-image:url('assets/chapter-poster.png');background-size:cover;filter:grayscale(1) contrast(1.45) brightness(.9);mix-blend-mode:multiply}
+  .chapterTop{position:absolute;left:5.5%;right:5.5%;top:max(14px,env(safe-area-inset-top));display:flex;align-items:flex-start;justify-content:space-between;color:#48240f;z-index:12;opacity:0;transform:translateY(-16px);pointer-events:none}
+  .chapterTop .serial{font:700 10px/1.1 Georgia,'Songti SC',serif;letter-spacing:.16em}.chapterTop .serial strong{display:inline-block;font-size:19px;letter-spacing:.03em;margin-right:6px}.chapterTop .chapterName{font-size:9px;letter-spacing:.2em;opacity:.76;margin:8px 0 0 auto}.chapterTop .back{margin-left:8px;border:1px solid #6d3b1f99;border-radius:999px;background:#f3d49170;color:#48240f;padding:6px 10px;font:700 9px/1.1 inherit;letter-spacing:.08em;cursor:pointer;backdrop-filter:blur(5px);pointer-events:auto}
+  .chapterCopy{position:absolute;left:4.8%;right:4.8%;top:max(45px,calc(env(safe-area-inset-top) + 25px));z-index:10;color:#281306;text-align:center;opacity:0;transform:translateY(-18px)}
+  .chapterCopy .kicker{display:inline-flex;align-items:center;justify-content:center;min-height:23px;padding:0 16px;border:1px solid #603117;background:#7c3520;color:#f6dc9d;font:700 11px/1 'Songti SC',serif;letter-spacing:.2em;box-shadow:0 2px 0 #2f160b,0 4px 10px #4b210c55}.chapterCopy h1{margin:10px 0 6px;font-family:'STKaiti','KaiTi','Songti SC',serif;font-size:clamp(26px,7.5vw,41px);letter-spacing:.04em;font-weight:900;line-height:1;text-shadow:0 1px #f7dca3}.chapterCopy p{margin:0;font:700 12px/1.5 'Songti SC',serif;letter-spacing:.16em;color:#6b361a}.chapterCopy .chapterActs{margin-top:5px;font:700 10px/1.4 'Songti SC',serif;letter-spacing:.21em;color:#48220e}.chapterRule{display:none}
+  .chapterMap{position:absolute;left:5.2%;right:5.2%;top:27%;height:16.2%;z-index:5;overflow:hidden;border:2px solid #3f210e;background:#c89c5f url('assets/chapter-poster.png') center 28% / 100% auto no-repeat;box-shadow:0 0 0 3px #e5c687,0 0 0 5px #4a230f,0 5px 13px #3b170d77;opacity:0;clip-path:inset(0 100% 0 0);will-change:transform,opacity,clip-path}
+  .chapterMap::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#f5d69a1c,transparent 35% 65%,#5e2f1735),repeating-linear-gradient(0deg,transparent 0 3px,#3114060f 3px 4px);mix-blend-mode:multiply;pointer-events:none}.chapterMap .mapCaption{position:absolute;left:7px;bottom:5px;z-index:1;padding:2px 5px;background:#efd095d8;color:#4c240f;font:700 8px/1.35 'Songti SC',serif;letter-spacing:.08em}.chapterMap .mapNode{position:absolute;z-index:1;padding:1px 4px;border:1px solid #65401f;background:#e3c382dc;color:#3f1f0c;font:700 10px/1.3 'Songti SC',serif}.chapterMap .hanKou{left:26%;top:15%}.chapterMap .hanYang{left:47%;top:43%}.chapterMap .wuChang{right:16%;top:28%}
+  .rifleStage{position:absolute;left:50%;top:60%;width:min(39vw,182px);height:49%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;opacity:0}
+  .riflePiece{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;filter:sepia(.46) saturate(.8) contrast(1.16) drop-shadow(0 6px 4px #271005a0);will-change:transform,opacity,clip-path}
+  .riflePiece.r1{clip-path:inset(0 0 74% 0)}.riflePiece.r2{clip-path:inset(23% 0 48% 0)}.riflePiece.r3{clip-path:inset(49% 0 23% 0)}.riflePiece.r4{clip-path:inset(73% 0 0 0)}
+  .rifleHalo{position:absolute;inset:6% -35%;background:radial-gradient(ellipse,rgba(255,205,119,.27),transparent 64%);filter:blur(18px);mix-blend-mode:screen}
+  .rifleSeal{position:absolute;left:50%;top:47%;width:96px;height:96px;transform:translate(-50%,-50%) rotate(-12deg);border:2px solid #722918;border-radius:50%;background:radial-gradient(circle,rgba(142,45,25,.32) 0 43%,transparent 44% 100%);box-shadow:inset 0 0 0 4px #e0b16b4d,inset 0 0 0 7px #7b2d1eaa,0 2px 6px #3612097a;opacity:0;will-change:transform,opacity}.rifleSeal::after{content:'汉阳 · 1895';position:absolute;inset:18px 5px 0;display:grid;place-items:center;color:#702817;font:700 11px/1.2 'Songti SC',serif;letter-spacing:.14em;text-align:center;transform:rotate(12deg)}
+  .indexCards{position:absolute;inset:0;z-index:8;pointer-events:none}
+  .indexCard{position:absolute;width:34.5%;min-height:15.3%;padding:8px 8px 7px;border:1px solid #5b2c13;background:linear-gradient(135deg,#f0d39a 0%,#d8ae69 46%,#9e6636 100%);box-shadow:0 4px 0 #4c210f,0 9px 15px #3212077a;color:#321609;opacity:0;transform:translateY(22px) scale(.92);cursor:pointer;pointer-events:auto;text-align:left;transition:filter .2s ease,box-shadow .2s ease;clip-path:polygon(2% 0,96% 1%,100% 8%,99% 96%,94% 100%,3% 98%,0 91%,1% 7%)}
+  .indexCard::before{content:"";position:absolute;inset:4px;border:1px solid #6d3a1b85;pointer-events:none}.indexCard::after{content:"";position:absolute;right:5px;top:5px;width:20px;height:20px;background:linear-gradient(135deg,#f9e6b7 0 49%,#81512d 51% 58%,transparent 60%);filter:drop-shadow(-1px 1px #6a3718);pointer-events:none}.indexCard:hover,.indexCard:focus-visible{filter:brightness(1.11);box-shadow:0 4px 0 #4c210f,0 12px 24px #18070399}.indexCard .cardNo{display:block;padding-left:4px;font:700 8px/1.2 'Songti SC',serif;letter-spacing:.1em;color:#74401e}.indexCard h2{margin:3px 0 2px;padding-left:4px;font:900 17px/1.1 'STKaiti','KaiTi','Songti SC',serif;letter-spacing:.08em}.indexCard p{margin:0 3px;font:700 9px/1.48 'Songti SC',serif;letter-spacing:.01em}.indexCard .open{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 0;padding:4px 5px;border:1px solid #6f321b;background:#78351e;color:#f7d996;font:700 8px/1.1 'Songti SC',serif;letter-spacing:.11em}.indexCard .open::after{content:'＋';font:700 14px/9px Georgia,serif}.cardA{left:5%;top:45.2%}.cardB{right:5%;top:45.2%}.cardC{left:5%;top:64.1%}.cardD{right:5%;top:64.1%}
+  .cardArt{display:block;width:32px;height:32px;float:right;margin:0 2px 1px 5px;border:1px solid #643719aa;border-radius:50%;background-image:url('assets/chapter-card-sprite-v1.png');background-size:200% 200%;background-repeat:no-repeat;filter:sepia(.38) saturate(.75) contrast(1.1);box-shadow:0 1px 4px #3d1e0c55}.cardA .cardArt{background-position:0 0}.cardB .cardArt{background-position:100% 0}.cardC .cardArt{background-position:0 100%}.cardD .cardArt{background-position:100% 100%}
+  .chapterTimeline{position:absolute;left:5%;right:5%;bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));z-index:11;padding:7px 9px 6px;border:1px solid #75401d;background:#5e301cd9;color:#f5d69b;box-shadow:0 2px 0 #351506,0 7px 14px #2c0c0573;opacity:0;transform:translateY(18px)}
+  .chapterTimeline .timelineLine{height:1px;background:#f0cd8e66;position:relative;margin:0 4px 6px}.chapterTimeline .timelineLine::before{content:"";position:absolute;left:0;top:-1px;height:3px;width:var(--chapter-p,0%);background:#f4d79d;box-shadow:0 0 8px #f4c970;transition:width .08s linear}.chapterTimeline .ticks{display:flex;justify-content:space-between;gap:7px}.chapterTimeline .tick{font:700 8px/1.2 'Songti SC',serif;letter-spacing:.05em;color:#f5d9a4}.chapterTimeline .tick:nth-child(2){text-align:center}.chapterTimeline .tick:last-child{text-align:right}.chapterTimeline .tick b{display:block;font:700 14px/1 Georgia,serif;margin-bottom:3px}.chapterHint{position:absolute;left:50%;top:42.2%;bottom:auto;transform:translateX(-50%);padding:3px 7px;border:1px solid #6f3a1d99;background:#eccb8dbb;color:#5d2e16;font:700 9px/1.3 'Songti SC',serif;letter-spacing:.08em;opacity:0;white-space:nowrap;z-index:11}.chapterHUD{display:none}.detailPanel{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:#1b0d0780;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .25s ease}.detailPanel.open{opacity:1;pointer-events:auto}.detailCard{width:min(82%,340px);padding:24px 21px 19px;color:#32180b;border:2px solid #613216;background:linear-gradient(135deg,#f4d9a0,#c88d4e);box-shadow:0 3px 0 #3b1809,0 20px 50px #000b;transform:translateY(18px);transition:transform .3s ease}.detailCard .detailNo{font:700 10px/1.2 'Songti SC',serif;letter-spacing:.17em;color:#81421f}.detailCard h2{margin:8px 0 12px;font:900 28px/1.1 'STKaiti','KaiTi','Songti SC',serif;letter-spacing:.1em}.detailCard p{margin:0;color:#4a2511;font:700 13px/1.8 'Songti SC',serif}.detailClose{margin-top:17px;border:1px solid #6d331b;background:#78351e;color:#f3d394;padding:7px 15px;font:700 10px/1.2 'Songti SC',serif;letter-spacing:.12em;cursor:pointer}.detailPanel.open .detailCard{transform:translateY(0)}
+  @media(max-width:390px){.chapterCopy h1{font-size:28px}.indexCard{width:35.5%;padding:7px}.indexCard h2{font-size:15px}.indexCard p{font-size:8px}.indexCard .open{font-size:7px}.rifleStage{width:39vw}.chapterMap{top:27.5%;height:15.4%}}
+
+  /* 第一章仍以原海报作为最终像素底稿。进入时只使用从同一张底稿切出的印刷层，
+     纸面、地图、四张档案和枪都属于同一张纸，而不是额外堆叠的网页卡片。 */
+  .chapterPaper,.chapterPaper::before,.chapterVignette,.chapterGrain,.chapterTop,.chapterCopy,.chapterMap,.rifleStage,.rifleSeal,.chapterTimeline,.chapterHint,.chapterHUD{display:none!important}
+  .posterCanvas{position:absolute;left:50%;top:0;z-index:20;height:100%;aspect-ratio:941 / 1672;transform:translateX(-50%);overflow:visible;pointer-events:none}
+  .posterAssembly{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;background:#d2ab6d}
+  .posterAssembly img{position:absolute;display:block;max-width:none;pointer-events:none;will-change:transform,opacity,filter}
+  .assemblyBase{inset:0;width:100%;height:100%;object-fit:fill}
+  .assemblyHeadline{left:0;top:0;width:100%;height:21.29%}
+  .assemblyMap{left:4.04%;top:21.41%;width:92.14%;height:18.48%}
+  .assemblyCardA{left:4.25%;top:40.55%;width:33.05%;height:22.91%}.assemblyCardB{left:62.70%;top:40.55%;width:33.58%;height:22.91%}
+  .assemblyCardC{left:4.25%;top:63.16%;width:33.05%;height:23.39%}.assemblyCardD{left:62.70%;top:63.16%;width:33.58%;height:23.39%}
+  .assemblyRifle{left:29.5%;top:25.2%;width:43%;height:67%}
+  .assemblyRifle .rifleSegment{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;transform-origin:50% 55%}
+  .assemblyRifle .rifleSegmentA{clip-path:inset(0 0 74% 0)}.assemblyRifle .rifleSegmentB{clip-path:inset(22% 0 49% 0)}.assemblyRifle .rifleSegmentC{clip-path:inset(48% 0 24% 0)}.assemblyRifle .rifleSegmentD{clip-path:inset(72% 0 0 0)}
+  .assemblyTimeline{left:3.72%;top:86.72%;width:92.67%;height:10.59%}
+  /* 回退到用户确认过的整张报纸版：这里不再运行分层重组，枪只存在于原海报纸面中。 */
+  .chapterPoster{position:absolute;inset:0;z-index:20;display:block;width:100%;height:100%;object-fit:fill;opacity:1;visibility:visible;clip-path:none;border:0;border-radius:0;box-shadow:none;filter:none;transform:none!important;will-change:auto}
+  .indexCards{position:absolute;inset:0;z-index:21;pointer-events:none}
+  .indexCard{width:42%;height:22%;min-height:0;padding:0;border:0;background:transparent!important;box-shadow:none!important;clip-path:none;filter:none!important;opacity:1!important;transform:none!important;transition:none;pointer-events:auto;outline:0}
+  .indexCard::before,.indexCard::after,.indexCard>*{display:none!important}
+  .cardA{left:0;top:39.5%}.cardB{right:0;top:39.5%}.cardC{left:0;top:62.6%}.cardD{right:0;top:62.6%}
+  .detailPanel{z-index:40}
+</style>
+</head>
+<body class="loading-mode">
+<div class="shell">
+  <div class="deviceFrame">
+    <main class="stage" aria-label="天堑通途序章与第一章交互Demo">
+    <section class="loadingOverlay" id="loadingOverlay" aria-label="内容加载进度">
+      <div class="loadingScene">
+        <img class="loadingRiver" src="assets/loading/river-water.png" alt="" draggable="false" />
+        <div class="loadingBankLayer" aria-hidden="true"></div>
+        <div class="loadingBridgeMemory" aria-hidden="true"></div>
+        <div class="loadingBridgeMain" aria-hidden="true"></div>
+        <div class="loadingOcclusion" aria-hidden="true">
+          <img class="left" src="assets/loading/six-chapter-banks-v3.png" alt="" draggable="false" />
+          <img class="right" src="assets/loading/six-chapter-banks-v3.png" alt="" draggable="false" />
+        </div>
+        <div class="loadingWash" aria-hidden="true"></div>
+      </div>
+      <header class="loadingBrand">
+        <p class="eyebrow">武汉 · 百年长镜头</p>
+        <h1 aria-label="天堑通途"><span class="loadingTitleChar">天</span><span class="loadingTitleChar">堑</span><span class="loadingTitleChar">通</span><span class="loadingTitleChar">途</span></h1>
+        <p class="loadingSubtitle">一座英雄城市的百年跨越</p>
+      </header>
+      <section class="loadingPanel" aria-live="polite">
+        <div class="loadingMeta"><span class="loadingState">内容加载中</span><strong class="loadingPercent">000%</strong></div>
+        <div class="encodedLoading"><span class="loadingWord">天堑</span><div class="loadingRail" aria-hidden="true"><i class="loadingFill"></i><b class="loadingThumb"></b></div><span class="loadingWord destination">通途</span></div>
+        <p class="loadingCopy">两岸正在聚合</p>
+      </section>
+      <button class="loadingStart" type="button" hidden>开始体验</button>
+    </section>
+    <div class="backdrop">
+      <div class="bg bg1"></div><div class="bg bg2"></div><div class="bg bg3"></div><div class="bg bg4"></div>
+    </div>
+    <div class="veil"></div>
+    <div class="maptexture"></div>
+    <div class="fog"></div>
+
+    <div class="titleWrap" aria-hidden="true">
+      <span class="glyph g0">天</span><span class="glyph g1">堑</span><span class="glyph g2">通</span><span class="glyph g3">途</span>
+    </div>
+
+    <div class="particleLayer" aria-hidden="true"></div>
+
+    <div class="riverLayer" aria-hidden="true">
+      <svg class="riverSvg" viewBox="0 0 100 1000" preserveAspectRatio="none">
+        <defs><linearGradient id="riverGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9d7540"/><stop offset=".45" stop-color="#f3d393"/><stop offset="1" stop-color="#a67a43"/></linearGradient></defs>
+        <!-- 完整路径仅用于粒子取点（不可见） -->
+        <path id="riverSample" pathLength="1" d="M53,-30 C38,65 65,105 48,165 C34,216 65,252 52,310 C41,363 65,401 49,460 C36,514 66,557 53,615 C43,666 68,712 50,765 C35,810 58,858 47,920 C42,952 49,980 53,1035" fill="none" stroke="none"/>
+        <!-- 上半段：从字位中心向顶部生长 -->
+        <path class="riverGlow riverPath" pathLength="1" d="M49,460 C65,401 41,363 52,310 C65,252 34,216 48,165 C65,105 38,65 53,-30"/>
+        <path class="riverCore riverPath" pathLength="1" d="M49,460 C65,401 41,363 52,310 C65,252 34,216 48,165 C65,105 38,65 53,-30"/>
+        <path class="riverSpark riverPath" pathLength="1" d="M49,460 C65,401 41,363 52,310 C65,252 34,216 48,165 C65,105 38,65 53,-30"/>
+        <!-- 下半段：从字位中心向底部生长 -->
+        <path class="riverGlow riverPath" pathLength="1" d="M49,460 C36,514 66,557 53,615 C43,666 68,712 50,765 C35,810 58,858 47,920 C42,952 49,980 53,1035"/>
+        <path class="riverCore riverPath" pathLength="1" d="M49,460 C36,514 66,557 53,615 C43,666 68,712 50,765 C35,810 58,858 47,920 C42,952 49,980 53,1035"/>
+        <path class="riverSpark riverPath" pathLength="1" d="M49,460 C36,514 66,557 53,615 C43,666 68,712 50,765 C35,810 58,858 47,920 C42,952 49,980 53,1035"/>
+      </svg>
+    </div>
+
+    <section class="chapters" aria-label="章节总览">
+      <article class="chapter left"><span class="num">01</span><h3>工业</h3><p>炉火初燃 · 钢铁之城</p><i class="thumb"></i><i class="node"></i></article>
+      <article class="chapter right"><span class="num">02</span><h3>长江大桥</h3><p>一桥飞架 · 连接南北</p><i class="thumb"></i><i class="node"></i></article>
+      <article class="chapter left"><span class="num">03</span><h3>辛亥革命</h3><p>风起武昌 · 革命先声</p><i class="thumb"></i><i class="node"></i></article>
+      <article class="chapter right"><span class="num">04</span><h3>武昌起义</h3><p>首义之城 · 改写历史</p><i class="thumb"></i><i class="node"></i></article>
+      <article class="chapter left"><span class="num">05</span><h3>洪水</h3><p>江水无情 · 众志成城</p><i class="thumb"></i><i class="node"></i></article>
+      <article class="chapter right"><span class="num">06</span><h3>光谷 · 黄鹤楼</h3><p>古今相望 · 未来之光</p><i class="thumb"></i><i class="node"></i></article>
+    </section>
+
+    <section class="chapterView" aria-label="第一章 炉火互动档案">
+      <div class="chapterPaper"></div><div class="chapterVignette"></div>
+      <div class="posterCanvas">
+        <div class="posterAssembly" aria-hidden="true">
+          <img class="assemblyBase" src="assets/chapter-paper-base-v1.png" alt="" />
+          <img class="assemblyHeadline" src="assets/chapter-headline-print-layer-v1.png" alt="" />
+          <img class="assemblyMap" src="assets/chapter-map-print-layer-v2-no-rifle.png" alt="" />
+          <img class="assemblyCardA" src="assets/chapter-card-zdd-layer-v2.png" alt="" />
+          <img class="assemblyCardB" src="assets/chapter-card-factory-layer-v2.png" alt="" />
+          <img class="assemblyCardC" src="assets/chapter-card-river-layer-v2.png" alt="" />
+          <img class="assemblyCardD" src="assets/chapter-card-rifle-layer-v2.png" alt="" />
+          <div class="assemblyRifle">
+            <img class="rifleSegment rifleSegmentA" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
+            <img class="rifleSegment rifleSegmentB" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
+            <img class="rifleSegment rifleSegmentC" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
+            <img class="rifleSegment rifleSegmentD" src="assets/chapter-rifle-seal-layer-v3.png" alt="" />
+          </div>
+          <img class="assemblyTimeline" src="assets/chapter-timeline-print-layer-v1.png" alt="" />
+        </div>
+        <img class="chapterPoster" src="assets/chapter-poster.png" alt="第一章《汉阳铁厂创设纪闻》档案海报" />
+        <div class="indexCards" aria-label="第一章档案索引">
+          <button class="indexCard cardA" data-detail="zdd" aria-label="查看张之洞档案"><span class="cardArt" aria-hidden="true"></span><span class="cardNo">人物篇 / 01</span><h2>张之洞</h2><p>督鄂兴实业，设厂、开矿、修路。</p><span class="open">点击展开 ＋</span></button>
+          <button class="indexCard cardB" data-detail="factory" aria-label="查看汉阳铁厂档案"><span class="cardArt" aria-hidden="true"></span><span class="cardNo">工厂篇 / 02</span><h2>汉阳铁厂</h2><p>铁与钢，在龟山脚下进入机器时代。</p><span class="open">点击展开 ＋</span></button>
+          <button class="indexCard cardC" data-detail="river" aria-label="查看江运档案"><span class="cardArt" aria-hidden="true"></span><span class="cardNo">交通篇 / 03</span><h2>江运</h2><p>矿石、煤炭与机器，循长江而来。</p><span class="open">点击展开 ＋</span></button>
+          <button class="indexCard cardD" data-detail="rifle" aria-label="查看汉阳造档案"><span class="cardArt" aria-hidden="true"></span><span class="cardNo">兵工篇 / 04</span><h2>汉阳造</h2><p>从铁到兵工，新的制造能力渐成规模。</p><span class="open">点击展开 ＋</span></button>
+        </div>
+      </div>
+      <div class="chapterGrain"></div>
+      <header class="chapterTop">
+        <div class="serial"><strong>01</strong>第一章 · 炉火</div>
+        <div class="chapterName">江汉纪闻 / 工务特刊</div>
+        <button class="back" type="button">返回总览</button>
+      </header>
+      <div class="chapterCopy"><div class="kicker">第一章 · 炉火</div><h1>汉阳铁厂创设纪闻</h1><p>江汉之间，机器之声自此而起</p><div class="chapterActs">炼铁 · 造机 · 通江 · 自强</div><div class="chapterRule"></div></div>
+      <section class="chapterMap" aria-label="晚清武汉三镇工业地图">
+        <span class="mapNode hanKou">汉口</span><span class="mapNode hanYang">汉阳</span><span class="mapNode wuChang">武昌</span>
+        <span class="mapCaption">三镇隔江而立，新的工业却由水路彼此相连。</span>
+      </section>
+      <div class="rifleStage" aria-hidden="true"><div class="rifleHalo"></div><div class="rifleSeal"></div><img class="riflePiece r1" src="assets/chapter-rifle-cutout-v1.png"/><img class="riflePiece r2" src="assets/chapter-rifle-cutout-v1.png"/><img class="riflePiece r3" src="assets/chapter-rifle-cutout-v1.png"/><img class="riflePiece r4" src="assets/chapter-rifle-cutout-v1.png"/></div>
+      <div class="chapterHUD"><b>01</b> / 06<br><span>炉火初燃</span></div>
+      <div class="chapterHint">上滑 / 拖动，组装这件器物</div>
+      <div class="chapterTimeline"><div class="timelineLine"></div><div class="ticks"><span class="tick"><b>1890</b>铁厂兴建</span><span class="tick"><b>1893</b>建成投产</span><span class="tick"><b>1895</b>汉阳造投产</span></div></div>
+      <div class="detailPanel" role="dialog" aria-modal="true" aria-label="档案详情"><div class="detailCard"><div class="detailNo"></div><h2></h2><p></p><button class="detailClose" type="button">收起档案</button></div></div>
+    </section>
+
+    <div class="micro"><div class="brand">天堑通途</div></div>
+    <div class="hud">
+      <div class="stageNum"><b>00</b>序章</div>
+      <div class="progress"></div>
+      <div class="hint">向上滑动 · 展开百年武汉</div>
+    </div>
+    </main>
+    <img class="deviceBezel" src="assets/iphone-bezel.png" alt="" aria-hidden="true" draggable="false" />
+  </div>
+</div>
+<div class="debug"></div>
+<script src="assets/vendor/gsap-3.12.5.min.js"></script>
+<script>
+(() => {
+  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+  const invlerp=(a,b,v)=>clamp((v-a)/(b-a));
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+  const smooth=t=>t*t*(3-2*t);
+  const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
+  const stage=q('.stage'), glyphs=qa('.glyph'), bgs=qa('.bg'), chapters=qa('.chapter');
+  const river=q('.riverLayer'), particleLayer=q('.particleLayer'), maptex=q('.maptexture'), brand=q('.brand'), hint=q('.hint'), rail=q('.progress'), stageNum=q('.stageNum'), debug=q('.debug');
+  const loadingOverlay=q('.loadingOverlay'), loadingBankLayer=q('.loadingBankLayer'), loadingBridgeMemory=q('.loadingBridgeMemory'), loadingBridgeMain=q('.loadingBridgeMain'), loadingOcclusion=q('.loadingOcclusion');
+  const loadingFill=q('.loadingFill'), loadingThumb=q('.loadingThumb'), loadingPercent=q('.loadingPercent'), loadingState=q('.loadingState'), loadingCopy=q('.loadingCopy'), loadingStart=q('.loadingStart');
+  const paths=qa('.riverPath'), riverCorePath=q('#riverSample');
+  const chapterView=q('.chapterView'), chapterPoster=q('.chapterPoster'), chapterTop=q('.chapterTop'), chapterMap=q('.chapterMap'), chapterCopy=q('.chapterCopy'), rifleStage=q('.rifleStage'), rifleSeal=q('.rifleSeal');
+  const riflePieces=qa('.riflePiece'), indexCards=qa('.indexCard'), timeline=q('.chapterTimeline'), timelineLine=q('.timelineLine'), chapterHint=q('.chapterHint'), chapterHUD=q('.chapterHUD');
+  const detailPanel=q('.detailPanel'), detailNo=q('.detailNo'), detailTitle=q('.detailCard h2'), detailText=q('.detailCard p');
+  paths.forEach(p=>{p.style.strokeDasharray='1';p.style.strokeDashoffset='1'});
+
+  // 旧版开场的加载动画：素材仍然是原来的河面、两岸卡纸和桥梁，
+  // 但在这里作为 DeepSeek 总览的前置层运行，加载结束后无缝交给粒子河流。
+  const easeOut=t=>1-Math.pow(1-clamp(t),4);
+  const bankAsset='assets/loading/six-chapter-banks-v3.png';
+  const bankFragments=[
+    {id:'left-01',clipPath:'polygon(0 0,58% 0,55% 14%,29% 16%,0 15%)',start:3,end:36,fromX:-104,fromY:-13,rotate:-7},
+    {id:'left-02',clipPath:'polygon(0 15%,29% 16%,55% 14%,53% 28%,31% 31%,0 29%)',start:8,end:48,fromX:-90,fromY:-5,rotate:8},
+    {id:'left-03',clipPath:'polygon(0 29%,31% 31%,53% 28%,56% 43%,27% 45%,0 44%)',start:17,end:59,fromX:-116,fromY:10,rotate:-9},
+    {id:'left-04',clipPath:'polygon(0 44%,27% 45%,56% 43%,52% 57%,32% 59%,0 58%)',start:28,end:70,fromX:-92,fromY:-9,rotate:6},
+    {id:'left-05',clipPath:'polygon(0 58%,32% 59%,52% 57%,55% 71%,26% 73%,0 72%)',start:39,end:81,fromX:-108,fromY:13,rotate:-8},
+    {id:'left-06',clipPath:'polygon(0 72%,26% 73%,55% 71%,53% 85%,30% 87%,0 86%)',start:52,end:91,fromX:-88,fromY:6,rotate:9},
+    {id:'left-07',clipPath:'polygon(0 86%,30% 87%,53% 85%,55% 100%,0 100%)',start:66,end:98,fromX:-112,fromY:14,rotate:-7},
+    {id:'right-01',clipPath:'polygon(42% 0,100% 0,100% 15%,72% 16%,45% 14%)',start:5,end:39,fromX:105,fromY:-11,rotate:7},
+    {id:'right-02',clipPath:'polygon(45% 14%,72% 16%,100% 15%,100% 29%,69% 31%,47% 28%)',start:12,end:51,fromX:94,fromY:7,rotate:-8},
+    {id:'right-03',clipPath:'polygon(47% 28%,69% 31%,100% 29%,100% 44%,73% 45%,44% 43%)',start:21,end:62,fromX:119,fromY:-9,rotate:9},
+    {id:'right-04',clipPath:'polygon(44% 43%,73% 45%,100% 44%,100% 58%,68% 59%,48% 57%)',start:32,end:73,fromX:91,fromY:11,rotate:-6},
+    {id:'right-05',clipPath:'polygon(48% 57%,68% 59%,100% 58%,100% 72%,74% 73%,45% 71%)',start:43,end:84,fromX:111,fromY:-7,rotate:8},
+    {id:'right-06',clipPath:'polygon(45% 71%,74% 73%,100% 72%,100% 86%,70% 87%,47% 85%)',start:56,end:94,fromX:92,fromY:12,rotate:-9},
+    {id:'right-07',clipPath:'polygon(47% 85%,70% 87%,100% 86%,100% 100%,45% 100%)',start:70,end:99,fromX:114,fromY:9,rotate:7}
+  ];
+  const bridgeMemoryPieces=[
+    {id:'far-left',asset:'assets/loading/bridge-far-memory-v4.png',clipPath:'polygon(0 0,50% 0,49.6% 100%,0 100%)',start:30,end:53,fromX:-24,fromY:-1.2,rotate:-1.1,finalOpacity:.22,className:'far'},
+    {id:'far-right',asset:'assets/loading/bridge-far-memory-v4.png',clipPath:'polygon(50.4% 0,100% 0,100% 100%,50% 100%)',start:35,end:59,fromX:24,fromY:1.2,rotate:1.1,finalOpacity:.22,className:'far'},
+    {id:'memory-left',asset:'assets/loading/bridge-bank-memory-left-v4.png',clipPath:'inset(0)',start:42,end:67,fromX:-36,fromY:3,rotate:-1.4,finalOpacity:.38,className:'memoryLeft'},
+    {id:'memory-right',asset:'assets/loading/bridge-bank-memory-right-v4.png',clipPath:'inset(0)',start:47,end:72,fromX:36,fromY:-3,rotate:1.4,finalOpacity:.34,className:'memoryRight'}
+  ];
+  const bridgeMainPieces=[
+    {id:'main-a',clipPath:'polygon(0 0,22.8% 0,22.2% 36%,23% 100%,0 100%)',start:58,end:80,fromX:-40,fromY:-1.2,rotate:-1.5},
+    {id:'main-b',clipPath:'polygon(23.3% 0,43% 0,42.4% 42%,43.4% 100%,23.4% 100%,22.7% 36%)',start:64,end:86,fromX:-22,fromY:1.2,rotate:1.2},
+    {id:'main-c',clipPath:'polygon(43.5% 0,59.2% 0,58.6% 47%,59.5% 100%,43.8% 100%,42.9% 42%)',start:70,end:91,fromX:0,fromY:-1.1,rotate:-.8},
+    {id:'main-d',clipPath:'polygon(59.7% 0,79% 0,78.4% 38%,79.4% 100%,59.9% 100%,58.8% 47%)',start:76,end:95,fromX:22,fromY:1.2,rotate:1.2},
+    {id:'main-e',clipPath:'polygon(79.5% 0,100% 0,100% 100%,79.8% 100%,78.8% 38%)',start:82,end:99,fromX:40,fromY:-1.2,rotate:-1.5}
+  ];
+  const loadingPhases=[
+    {from:0,to:8,duration:1450},{from:8,to:18,duration:1350},{from:18,to:30,duration:1420},
+    {from:30,to:42,duration:1350},{from:42,to:54,duration:1420},{from:54,to:66,duration:1350},
+    {from:66,to:78,duration:1420},{from:78,to:88,duration:1320},{from:88,to:96,duration:1300},{from:96,to:100,duration:1650}
+  ];
+  const loadingBanks=[], loadingMemory=[], loadingMain=[];
+  function addLoadingPiece(parent,config,asset,kind){
+    const node=document.createElement('div');
+    node.className=kind+(config.className?' '+config.className:'');
+    node.style.clipPath=config.clipPath;
+    const image=document.createElement('img');image.src=asset;image.alt='';image.draggable=false;
+    node.appendChild(image);parent.appendChild(node);config.node=node;return config;
+  }
+  bankFragments.forEach(c=>loadingBanks.push(addLoadingPiece(loadingBankLayer,c,bankAsset,'loadingBankPiece')));
+  bridgeMemoryPieces.forEach(c=>loadingMemory.push(addLoadingPiece(loadingBridgeMemory,c,c.asset,'loadingBridgePiece')));
+  bridgeMainPieces.forEach(c=>loadingMain.push(addLoadingPiece(loadingBridgeMain,c,'assets/loading/bridge-main-perspective-v4.png','loadingBridgePiece')));
+  function renderLoading(progress){
+    const p=clamp(progress,0,100);
+    document.documentElement.style.setProperty('--load-bank-light',(0.78+p*.002).toFixed(3));
+    document.documentElement.style.setProperty('--load-dest',(0.35+p/100*.65).toFixed(3));
+    document.documentElement.style.setProperty('--load-bank-underlay',easeOut((p-45)/35).toFixed(3));
+    loadingOcclusion.style.opacity=easeOut((p-58)/34).toFixed(3);
+    const globalGap=-14+(1-easeOut(p/100))*19.2;
+    loadingBanks.forEach(c=>{
+      const local=easeOut(invlerp(c.start,c.end,p)), remaining=1-local, side=c.id.startsWith('left')?-1:1;
+      c.node.style.opacity=clamp(local*1.18).toFixed(3);
+      c.node.style.transform=`translate3d(calc(${(c.fromX*remaining).toFixed(2)}% + ${(side*globalGap).toFixed(2)}px),${(c.fromY*remaining).toFixed(2)}%,0) rotate(${(c.rotate*remaining).toFixed(2)}deg) scale(${(.96+local*.04).toFixed(3)})`;
+    });
+    [...loadingMemory,...loadingMain].forEach(c=>{
+      const local=easeOut(invlerp(c.start,c.end,p)),remaining=1-local;
+      c.node.style.opacity=(clamp(local*1.18)*(c.finalOpacity||.97)).toFixed(3);
+      c.node.style.transform=`translate3d(${(c.fromX*remaining).toFixed(2)}%,${(c.fromY*remaining).toFixed(2)}%,0) rotate(${(c.rotate*remaining).toFixed(2)}deg) scale(${(.94+local*.06).toFixed(3)})`;
+    });
+    loadingFill.style.width=p.toFixed(2)+'%';loadingThumb.style.left=p.toFixed(2)+'%';loadingPercent.textContent=String(Math.round(p)).padStart(3,'0')+'%';
+    if(p>=100){loadingState.textContent='内容加载完成';loadingCopy.textContent='天堑已成通途';loadingOverlay.classList.add('is-ready');loadingStart.hidden=false}
+    else {loadingState.textContent='内容加载中';loadingCopy.textContent=p<54?'两岸正在聚合':p<78?'桥梁正在架设':p<96?'通途即将合龙':'通途即将合龙';loadingOverlay.classList.remove('is-ready');loadingStart.hidden=true}
+  }
+  let loadingActive=true,loadingPhase=0,loadingPhaseStart=performance.now();
+  function loadingLoop(ts){
+    if(!loadingActive)return;
+    if(loadingPhase<loadingPhases.length){
+      const phase=loadingPhases[loadingPhase],local=clamp((ts-loadingPhaseStart)/phase.duration);
+      renderLoading(mix(phase.from,phase.to,ease(local)));
+      if(local>=1){loadingPhase++;loadingPhaseStart=ts}
+      requestAnimationFrame(loadingLoop);
+    }else{renderLoading(100)}
+  }
+
+  // 粒子不是独立的装饰：每一颗都采样自“天堑通途”的真实笔画像素，
+  // 滚动时从笔画边缘剥离、汇入同一条江流路径。
+  const particleCount=320, particles=[];
+  const glyphChars=['天','堑','通','途'];
+  const glyphFontPx=parseFloat(getComputedStyle(glyphs[0]).fontSize)||150;
+  function sampleGlyphPixels(char){
+    const size=Math.ceil(glyphFontPx*1.35);
+    const c=document.createElement('canvas');c.width=c.height=size;
+    const ctx=c.getContext('2d');
+    ctx.font='700 '+glyphFontPx+'px "Noto Serif SC","Source Han Serif SC","Songti SC",serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';
+    ctx.fillText(char,size/2,size/2);
+    const data=ctx.getImageData(0,0,size,size).data;
+    const pts=[];
+    for(let y=0;y<size;y+=4)for(let x=0;x<size;x+=4){
+      if(data[(y*size+x)*4+3]>90)pts.push([x-size/2,y-size/2]);
+    }
+    return pts;
+  }
+  const glyphPointSets=[];
+  try{glyphChars.forEach(ch=>glyphPointSets.push(sampleGlyphPixels(ch)))}catch(e){}
+  // 采样坐标 → 屏幕坐标：字形竖排收敛后 scale=.52
+  const glyphToScreen=.52*(glyphFontPx/(glyphFontPx*1.35));
+  const perChar=Math.ceil(particleCount/4);
+  for(let i=0;i<particleCount;i++){
+    const el=document.createElement('i');el.className='particle';particleLayer.appendChild(el);
+    const seed=(i*0.61803398875)%1, group=i%4;
+    const pts=glyphPointSets[group]||[];
+    const pt=pts.length?pts[i%pts.length]:[(seed-.5)*40,(seed-.5)*24];
+    particles.push({el,seed,group,px:pt[0]*glyphToScreen,py:pt[1]*glyphToScreen,targetT:clamp((i/(particleCount-1))*.98 + (seed-.5)*.035)});
+  }
+
+  let mode='overview', current=0, target=0, chapterCurrent=0, chapterTarget=0, last=0;
+  let pointerActive=false, pointerY=0, wheelLock=false;
+  const details={
+    zdd:{no:'人物篇 / 01',title:'张之洞',text:'督鄂兴实业，设厂、开矿、修路。铁厂的创设并非孤立的厂务，而是把矿、煤、铁路与江运纳入同一张近代工务网络。'},
+    factory:{no:'工厂篇 / 02',title:'汉阳铁厂',text:'铁与钢，在龟山脚下进入机器时代。1890 年兴建，1893 年建成投产，武汉第一次以大规模机器生产改变自身。'},
+    river:{no:'交通篇 / 03',title:'江运',text:'矿石、煤炭与机器，循长江而来。江水既把三镇分开，也把工业所需的原料、设备和成品连接起来。'},
+    rifle:{no:'兵工篇 / 04',title:'汉阳造',text:'从铁到兵工，新的制造能力渐成规模。一枝步枪背后，是钢铁、机器与兵工体系共同生成的时代器物。'}
+  };
+
+  // 第一章只有一张纸：先出现同质的空白报纸，再将从用户确认原图切出的印刷层压回原位。
+  // 最后一段淡入未修改的完整海报，因此终态仍是用户确认的原始像素稿。
+  const posterAssembly=q('.posterAssembly');
+  const assemblyBase=q('.assemblyBase'), assemblyHeadline=q('.assemblyHeadline'), assemblyMap=q('.assemblyMap');
+  const assemblyCards=[q('.assemblyCardA'),q('.assemblyCardB'),q('.assemblyCardC'),q('.assemblyCardD')];
+  const assemblyRifle=q('.assemblyRifle'), rifleSegments=qa('.rifleSegment'), assemblyTimeline=q('.assemblyTimeline');
+  function buildChapterMotion(){
+    if(!window.gsap)return null;
+    const g=window.gsap;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const d=value=>reduced?Math.min(.02,value):value;
+    const tl=g.timeline({paused:true,defaults:{ease:'none'}});
+    const cardStart=[[-18,-10,-1.5],[18,-10,1.5],[-18,12,-1.5],[18,12,1.5]];
+    g.set(posterAssembly,{autoAlpha:1});
+    g.set(assemblyBase,{autoAlpha:1});
+    g.set(chapterPoster,{autoAlpha:0,scale:1,transformOrigin:'50% 50%'});
+    g.set(assemblyHeadline,{autoAlpha:0,y:-18,filter:'blur(2px)'});
+    g.set(assemblyMap,{autoAlpha:0,y:24,scaleY:.92,transformOrigin:'50% 50%',filter:'blur(1.5px)'});
+    assemblyCards.forEach((card,i)=>g.set(card,{autoAlpha:0,xPercent:cardStart[i][0],yPercent:cardStart[i][1],rotation:cardStart[i][2],scale:.92,transformOrigin:'50% 50%',filter:'blur(1px)'}));
+    g.set(assemblyRifle,{autoAlpha:1});
+    const rifleStart=[[-58,-64,-11],[55,-30,8],[-45,38,-7],[48,58,6]];
+    rifleSegments.forEach((piece,i)=>g.set(piece,{autoAlpha:0,xPercent:rifleStart[i][0],yPercent:rifleStart[i][1],rotation:rifleStart[i][2],scale:.92,filter:'blur(1.5px)',transformOrigin:'50% 55%'}));
+    g.set(assemblyTimeline,{autoAlpha:0,y:22,filter:'blur(1px)'});
+    tl.addLabel('paper',0)
+      .to(assemblyHeadline,{autoAlpha:1,y:0,filter:'blur(0px)',duration:d(.16),ease:'power2.out'},.05)
+      .to(assemblyMap,{autoAlpha:1,y:0,scaleY:1,filter:'blur(0px)',duration:d(.21),ease:'power2.out'},.19)
+      .to(assemblyCards,{autoAlpha:1,xPercent:0,yPercent:0,rotation:0,scale:1,filter:'blur(0px)',duration:d(.24),ease:'power3.out',stagger:reduced?0:.035},.39)
+      .to(assemblyTimeline,{autoAlpha:1,y:0,filter:'blur(0px)',duration:d(.16),ease:'power2.out'},.70)
+      .to(chapterPoster,{autoAlpha:1,duration:d(.15),ease:'power1.out'},.84)
+      .to(posterAssembly,{autoAlpha:0,duration:d(.12),ease:'power1.out'},.90);
+    rifleSegments.forEach((piece,i)=>tl.to(piece,{autoAlpha:1,xPercent:0,yPercent:0,rotation:0,scale:1,filter:'blur(0px)',duration:d(.24),ease:'power3.inOut'},.54+i*(reduced?0:.045)));
+    return tl;
+  }
+  // 用户确认的回退版：第一章直接使用完整报纸海报，枪固定在原图纸面上。
+  // 分层地图与分段枪的试验保留在文件中，但此版本不启用。
+  const posterLocked=true;
+  // 锁定时不要创建 GSAP 时间轴；否则它仍会把海报压回透明状态。
+  const chapterMotion=posterLocked?null:buildChapterMotion();
+
+  function bgOpacity(p, center, width){return Math.max(0,1-Math.abs(p-center)/width)}
+  function setGlyph(el,x,y,scale,op,blur=0,rot=0){el.style.transform=`translate(-50%,-50%) translate(${x}px,${y}px) scale(${scale}) rotate(${rot}deg)`;el.style.opacity=op;el.style.filter=`drop-shadow(0 0 14px rgba(228,191,115,.16)) blur(${blur}px)`}
+  function riverPoint(t,w,h){
+    const point=riverCorePath.getPointAtLength(riverCorePath.getTotalLength()*clamp(t));
+    return [point.x/100*w,point.y/1000*h];
+  }
+  function renderParticles(p,w,h,column){
+    const inT=smooth(invlerp(.24,.44,p)), travelT=smooth(invlerp(.30,.67,p)), reach=smooth(invlerp(.44,.78,p)), outT=1-smooth(invlerp(.66,.84,p));
+    particleLayer.style.opacity=clamp(inT*outT).toFixed(3);
+    particles.forEach((item,i)=>{
+      const startX=w/2 + item.px + (item.seed-.5)*4;
+      const startY=h/2 + column[item.group][1] + item.py + (item.seed-.5)*4;
+      const lead=clamp((travelT-item.targetT*.20)/.80);
+      // 粒子从字位中心（t=0.46）向河道两端扩散，与金线从中间向两端生长同步
+      const [endX,endY]=riverPoint(.46+(item.targetT-.46)*reach,w,h);
+      const driftX=(1-lead)*Math.sin(item.seed*31+p*18)*8;
+      const driftY=(1-lead)*Math.cos(item.seed*27+p*13)*5;
+      if(Math.abs(lead-(item._lead??-1))>0.002){item._lead=lead;item.el.style.transform=`translate(${mix(startX,endX,lead)+driftX}px,${mix(startY,endY,lead)+driftY}px) scale(${mix(1,1.18,lead)})`;}
+      item.el.style.opacity=clamp(outT*(.65+.35*lead)*(i%7===0?1:.8)).toFixed(3);
+    });
+  }
+  function renderOverview(p){
+    document.documentElement.style.setProperty('--p',p.toFixed(4));
+    const vals=[bgOpacity(p,.07,.28),bgOpacity(p,.35,.25),bgOpacity(p,.63,.26),bgOpacity(p,.92,.28)];
+    bgs.forEach((b,i)=>{b.style.opacity=(vals[i]*[.42,.42,.50,.34][i]).toFixed(3);b.style.transform=`scale(${1.08-p*.035}) translateY(${(p-.5)*-8}px)`});
+    const w=Math.min(stage.clientWidth,470),h=stage.clientHeight,d=Math.min(w*.22,86),vy=Math.min(h*.105,92);
+    const grid=[[-d,-vy],[d,-vy],[-d,vy],[d,vy]],column=[[0,-h*.23],[0,-h*.075],[0,h*.075],[0,h*.23]],riverMarkers=[[-10,-h*.17],[8,-h*.06],[-6,h*.055],[10,h*.16]];
+    if(p<.30){const t=ease(invlerp(.03,.30,p));glyphs.forEach((g,i)=>setGlyph(g,mix(grid[i][0],column[i][0],t),mix(grid[i][1],column[i][1],t),mix(1,.66,t),1,mix(0,.15,t),0))}
+    else if(p<.34){const t=smooth(invlerp(.30,.34,p));glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],mix(.66,.52,t),1,mix(.15,1.25,t),0))}
+    else if(p<.44){const t=smooth(invlerp(.32,.44,p));glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,1-t,1.25,0))}
+    else glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,0,1.8,0));
+    renderParticles(p,w,h,column);
+    const lineT=smooth(invlerp(.44,.78,p));river.style.opacity=smooth(invlerp(.43,.54,p));paths.forEach((path,i)=>path.style.strokeDashoffset=(1-lineT*(i>=4?.94:1)).toFixed(3));maptex.style.opacity=(smooth(invlerp(.48,.76,p))*.9).toFixed(3);
+    chapters.forEach((c,i)=>{const t=ease(invlerp(.62+i*.045,.73+i*.045,p)),side=c.classList.contains('left')?-1:1;c.style.opacity=t;c.style.transform=`translate(${mix(side*10,0,t)}px,${mix(16,0,t)}px) scale(${mix(.97,1,t)})`;c.style.filter=`blur(${mix(3,0,t)}px)`});
+    brand.style.opacity=smooth(invlerp(.70,.88,p));stageNum.style.opacity=smooth(invlerp(.74,.92,p));rail.style.opacity=smooth(invlerp(.76,.93,p));
+    hint.style.opacity=Math.max((1-smooth(invlerp(.10,.28,p)))*.78,smooth(invlerp(.80,.96,p))*.72);hint.textContent=p>.82?'点击章节预览 · 上下滑动回看':'向上滑动 · 展开百年武汉';debug.textContent=`总览 ${(p*100).toFixed(1)}%`;
+  }
+  function renderChapter(p){
+    if(posterLocked){
+      chapterPoster.style.opacity='1';
+      chapterPoster.style.visibility='visible';
+      chapterPoster.style.transform='none';
+      debug.textContent='第一章 · 汉阳铁厂创设纪闻';
+      return;
+    }
+    if(chapterMotion){
+      chapterMotion.progress(p,false);
+      indexCards.forEach(card=>card.style.pointerEvents=p>.90?'auto':'none');
+      timelineLine.style.setProperty('--chapter-p',`${clamp((p-.72)/.26)*100}%`);
+      chapterHint.style.opacity=p<.67?smooth(invlerp(.23,.43,p))*(1-smooth(invlerp(.50,.67,p))):0;
+      chapterHUD.style.opacity=0;
+      chapterView.style.setProperty('--chapter-p',p.toFixed(3));
+      debug.textContent=`第一章 ${(p*100).toFixed(1)}% · GSAP 手势时间轴`;
+      return;
+    }
+    const print=smooth(invlerp(.03,.34,p)), assemble=ease(invlerp(.20,.67,p));
+    chapterTop.style.opacity=smooth(invlerp(.06,.24,p));chapterTop.style.transform=`translateY(${mix(-16,0,smooth(invlerp(.06,.24,p)))}px)`;
+    chapterCopy.style.opacity=smooth(invlerp(.08,.36,p));chapterCopy.style.transform=`translateY(${mix(-18,0,smooth(invlerp(.08,.36,p)))}px)`;
+    chapterMap.style.opacity=(.16+print*.84).toFixed(3);chapterMap.style.clipPath=`inset(0 ${mix(100,0,print)}% 0 0)`;chapterMap.style.transform=`translateY(${mix(12,0,print)}px)`;
+    rifleStage.style.opacity=(.08+assemble*.92).toFixed(3);const spread=1-assemble;
+    riflePieces.forEach((el,i)=>{const x=[-96,60,-70,74][i]*spread,y=[-48,48,-58,56][i]*spread,rot=[-9,6,8,-7][i]*spread;el.style.transform=`translate(${x}%,${y}%) rotate(${rot}deg)`;el.style.opacity=(.2+assemble*.8).toFixed(3)});
+    const cardsT=smooth(invlerp(.55,.90,p));indexCards.forEach((c,i)=>{const dir=[-1,1,-1,1][i],y=[-20,-15,22,17][i];c.style.opacity=cardsT;c.style.transform=`translate(${dir*mix(28,0,cardsT)}px,${mix(y,0,cardsT)}px) rotate(${dir*mix(2.2,0,cardsT)}deg) scale(${mix(.89,1,cardsT)})`;c.style.transitionDelay=`${i*40}ms`});
+    const lineT=smooth(invlerp(.72,.98,p));timeline.style.opacity=lineT;timeline.style.transform=`translateY(${mix(18,0,lineT)}px)`;timelineLine.style.setProperty('--chapter-p',`${clamp((p-.72)/.26)*100}%`);chapterHint.style.opacity=p<.67?smooth(invlerp(.23,.43,p))*(1-smooth(invlerp(.50,.67,p))):0;chapterHUD.style.opacity=0;chapterView.style.setProperty('--chapter-p',p.toFixed(3));debug.textContent=`第一章 ${(p*100).toFixed(1)}% · ${mode}`;
+  }
+  function updateOverviewTarget(){const max=document.documentElement.scrollHeight-innerHeight;target=max?clamp(scrollY/max):0}
+  function openChapter(index){
+    if(index!==0){const c=chapters[index];c.animate([{transform:c.style.transform},{transform:c.style.transform+' scale(1.06)'},{transform:c.style.transform}],{duration:500,easing:'cubic-bezier(.2,.8,.2,1)'});debug.textContent=`第 ${String(index+1).padStart(2,'0')} 章：互动场景待接入`;return}
+    mode='chapter';document.body.classList.add('chapter-mode');document.body.style.height='100vh';document.documentElement.style.setProperty('--p','0');chapterTarget=0;chapterCurrent=0;renderChapter(0);
+  }
+  function closeChapter(){mode='overview';document.body.classList.remove('chapter-mode');document.body.style.height='520vh';chapterTarget=0;chapterCurrent=0;window.scrollTo({top:Math.round(target*(document.documentElement.scrollHeight-innerHeight)),behavior:'instant'});renderOverview(current)}
+  function pushChapter(delta){chapterTarget=clamp(chapterTarget+delta)}
+  function chapterWheel(e){if(mode!=='chapter')return;e.preventDefault();pushChapter(e.deltaY/780)}
+  function pointerDown(e){if(mode!=='chapter')return;pointerActive=true;pointerY=e.clientY;chapterView.setPointerCapture?.(e.pointerId)}
+  function pointerMove(e){if(!pointerActive||mode!=='chapter')return;e.preventDefault();const dy=pointerY-e.clientY;pointerY=e.clientY;pushChapter(dy/420)}
+  function pointerUp(){pointerActive=false}
+  function showDetail(key){const d=details[key];if(!d)return;detailNo.textContent=d.no;detailTitle.textContent=d.title;detailText.textContent=d.text;detailPanel.classList.add('open')}
+  function enterOverview(){
+    loadingActive=false;
+    document.body.classList.remove('loading-mode');
+    document.body.style.height='520vh';
+    loadingOverlay.classList.add('is-dismissed');
+    window.scrollTo(0,0);target=0;current=0;updateOverviewTarget();renderOverview(0);
+  }
+  function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){current+=(target-current)*k;if(Math.abs(target-current)<.00005)current=target;renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
+  addEventListener('scroll',()=>{if(mode==='overview')updateOverviewTarget()},{passive:true});addEventListener('resize',()=>{if(mode==='overview')updateOverviewTarget()});chapterView.addEventListener('wheel',chapterWheel,{passive:false});chapterView.addEventListener('pointerdown',pointerDown);chapterView.addEventListener('pointermove',pointerMove,{passive:false});chapterView.addEventListener('pointerup',pointerUp);chapterView.addEventListener('pointercancel',pointerUp);
+  q('.back').addEventListener('click',closeChapter);q('.detailClose').addEventListener('click',()=>detailPanel.classList.remove('open'));detailPanel.addEventListener('click',e=>{if(e.target===detailPanel)detailPanel.classList.remove('open')});indexCards.forEach(c=>c.addEventListener('click',e=>{e.stopPropagation();showDetail(c.dataset.detail)}));chapters.forEach((c,i)=>c.addEventListener('click',()=>openChapter(i)));
+  loadingStart.addEventListener('click',enterOverview);
+  addEventListener('keydown',e=>{if(e.key.toLowerCase()==='d')document.body.classList.toggle('show-debug');if(e.key==='Escape'&&mode==='chapter')closeChapter()});updateOverviewTarget();renderOverview(0);requestAnimationFrame(loop);
+  renderLoading(0);requestAnimationFrame(loadingLoop);
+})();
+</script>
+</body>
+</html>
