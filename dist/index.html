@@ -33,7 +33,7 @@
     .stage{inset:0;width:100%;height:100%;border-radius:0;box-shadow:none}
   }
 
-  .backdrop,.veil,.mapScene,.maptexture,.fog,.riverLayer,.particleLayer,.chapters,.titleWrap,.micro,.hud{position:absolute;inset:0}
+  .backdrop,.veil,.mapTerrain,.mapScene,.maptexture,.fog,.riverLayer,.particleLayer,.chapters,.titleWrap,.micro,.hud{position:absolute;inset:0}
   .backdrop{z-index:0}
   .bg{position:absolute;inset:-3%;background-size:cover;background-position:center;opacity:0;filter:brightness(.46) saturate(.72) sepia(.14) blur(.6px);transform:scale(1.06);will-change:opacity,transform,filter}
   /* 背景图改为进入总览后再注入，首屏加载不再同时解码四张大图。 */
@@ -47,8 +47,10 @@
     repeating-linear-gradient(102deg,transparent 0 73px,rgba(208,177,119,.025) 74px 75px);
     mix-blend-mode:screen;transform:scale(1.06)
   }
-  /* 地图段采用完整江面素材：河流有岸线、滩涂、桥和水面，不再是一条悬浮金线。 */
-  .mapScene{z-index:3;opacity:0;background-position:center;background-size:cover;background-repeat:no-repeat;filter:brightness(.78) contrast(1.05) saturate(.78);transform:scale(1.06);will-change:opacity,transform,filter}
+  /* 同一张江流素材分成两层：先被粒子轨迹揭开河面，最后才淡入完整旧地图。 */
+  .mapTerrain{z-index:2;opacity:0;background-position:center;background-size:cover;background-repeat:no-repeat;filter:brightness(.72) contrast(1.06) saturate(.76);transform:scale(1.04);will-change:opacity,transform}
+  .mapScene{z-index:3;opacity:0;overflow:hidden;filter:brightness(.87) contrast(1.06) saturate(.84);transform:scale(1.06);will-change:opacity,transform}
+  .riverStrip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;clip-path:inset(50% 0 50% 0);will-change:clip-path,transform}
   .fog{z-index:4;pointer-events:none;mix-blend-mode:screen;opacity:.18;filter:blur(18px)}
   .fog::before,.fog::after{content:"";position:absolute;width:78%;height:24%;border-radius:50%;background:radial-gradient(ellipse,rgba(221,192,137,.18),rgba(221,192,137,.05) 46%,transparent 72%);animation:drift 12s ease-in-out infinite alternate}
   .fog::before{left:-24%;top:40%}.fog::after{right:-28%;top:58%;animation-delay:-5s}
@@ -111,10 +113,10 @@
 
   /* --- 原始加载动画：两岸、桥梁、进度条先完成，再进入 DeepSeek 总览 --- */
   body.loading-mode{height:100vh;overflow:hidden}
-  body.loading-mode .backdrop,body.loading-mode .veil,body.loading-mode .mapScene,body.loading-mode .maptexture,body.loading-mode .fog,
+  body.loading-mode .backdrop,body.loading-mode .veil,body.loading-mode .mapTerrain,body.loading-mode .mapScene,body.loading-mode .maptexture,body.loading-mode .fog,
   body.loading-mode .riverLayer,body.loading-mode .particleLayer,body.loading-mode .chapters,body.loading-mode .titleWrap,
   body.loading-mode .micro,body.loading-mode .hud,
-  body.loading-exiting .backdrop,body.loading-exiting .veil,body.loading-exiting .mapScene,body.loading-exiting .maptexture,body.loading-exiting .fog,
+  body.loading-exiting .backdrop,body.loading-exiting .veil,body.loading-exiting .mapTerrain,body.loading-exiting .mapScene,body.loading-exiting .maptexture,body.loading-exiting .fog,
   body.loading-exiting .riverLayer,body.loading-exiting .particleLayer,body.loading-exiting .chapters,body.loading-exiting .titleWrap,
   body.loading-exiting .micro,body.loading-exiting .hud{visibility:hidden}
   .loadingOverlay{position:absolute;inset:0;z-index:50;overflow:hidden;background:#080705;color:#efe2c8;opacity:1;pointer-events:auto;transition:opacity .72s cubic-bezier(.22,1,.36,1),visibility .72s}
@@ -137,7 +139,7 @@
   .chapterView{position:absolute;inset:0;z-index:30;display:none;overflow:hidden;background:#17100a;color:#321b0d;pointer-events:none}
   body.chapter-mode{height:100vh;overflow:hidden}
   body.chapter-mode .chapterView{display:block;pointer-events:auto}
-  body.chapter-mode .backdrop,body.chapter-mode .veil,body.chapter-mode .mapScene,body.chapter-mode .maptexture,body.chapter-mode .fog,
+  body.chapter-mode .backdrop,body.chapter-mode .veil,body.chapter-mode .mapTerrain,body.chapter-mode .mapScene,body.chapter-mode .maptexture,body.chapter-mode .fog,
   body.chapter-mode .particleLayer,
   body.chapter-mode .titleWrap,body.chapter-mode .riverLayer,body.chapter-mode .chapters,body.chapter-mode .micro,
   body.chapter-mode .hud{opacity:0;pointer-events:none;transition:opacity .35s ease}
@@ -220,7 +222,8 @@
       <div class="bg bg1" data-bg="assets/keyframe-1.png"></div><div class="bg bg2" data-bg="assets/keyframe-2.png"></div><div class="bg bg3" data-bg="assets/keyframe-3.png"></div><div class="bg bg4" data-bg="assets/keyframe-4.png"></div>
     </div>
     <div class="veil"></div>
-    <div class="mapScene" data-bg="assets/overview-river-map-v1.webp" aria-hidden="true"></div>
+    <div class="mapTerrain" data-bg="assets/overview-river-map-v1.webp" aria-hidden="true"></div>
+    <div class="mapScene" aria-hidden="true"><img class="riverStrip" alt="" /></div>
     <div class="maptexture"></div>
     <div class="fog"></div>
 
@@ -234,7 +237,7 @@
       <svg class="riverSvg" viewBox="0 0 100 1000" preserveAspectRatio="none">
         <defs><linearGradient id="riverGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9d7540"/><stop offset=".45" stop-color="#f3d393"/><stop offset="1" stop-color="#a67a43"/></linearGradient></defs>
         <!-- 完整路径仅用于粒子取点（不可见） -->
-        <path id="riverSample" pathLength="1" d="M53,-30 C38,65 65,105 48,165 C34,216 65,252 52,310 C41,363 65,401 49,460 C36,514 66,557 53,615 C43,666 68,712 50,765 C35,810 58,858 47,920 C42,952 49,980 53,1035" fill="none" stroke="none"/>
+        <path id="riverSample" pathLength="1" d="M55,-24 C58,45 44,96 37,145 C31,205 43,253 57,300 C70,346 69,397 56,442 C45,483 35,528 41,576 C48,627 66,671 62,721 C58,771 43,815 39,864 C37,916 50,959 59,1024" fill="none" stroke="none"/>
         <!-- 上半段：从字位中心向顶部生长 -->
         <path class="riverGlow riverPath" pathLength="1" d="M49,460 C65,401 41,363 52,310 C65,252 34,216 48,165 C65,105 38,65 53,-30"/>
         <path class="riverCore riverPath" pathLength="1" d="M49,460 C65,401 41,363 52,310 C65,252 34,216 48,165 C65,105 38,65 53,-30"/>
@@ -321,7 +324,7 @@
   const smooth=t=>t*t*(3-2*t);
   const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
   const stage=q('.stage'), glyphs=qa('.glyph'), bgs=qa('.bg'), chapters=qa('.chapter');
-  const river=q('.riverLayer'), particleLayer=q('.particleLayer'), mapScene=q('.mapScene'), maptex=q('.maptexture'), brand=q('.brand'), hint=q('.hint'), rail=q('.progress'), stageNum=q('.stageNum'), debug=q('.debug');
+  const river=q('.riverLayer'), particleLayer=q('.particleLayer'), mapTerrain=q('.mapTerrain'), mapScene=q('.mapScene'), riverStrip=q('.riverStrip'), maptex=q('.maptexture'), brand=q('.brand'), hint=q('.hint'), rail=q('.progress'), stageNum=q('.stageNum'), debug=q('.debug');
   const loadingOverlay=q('.loadingOverlay'), loadingBankLayer=q('.loadingBankLayer'), loadingBridgeMemory=q('.loadingBridgeMemory'), loadingBridgeMain=q('.loadingBridgeMain'), loadingOcclusion=q('.loadingOcclusion');
   const loadingFill=q('.loadingFill'), loadingThumb=q('.loadingThumb'), loadingPercent=q('.loadingPercent'), loadingState=q('.loadingState'), loadingCopy=q('.loadingCopy'), loadingStart=q('.loadingStart');
   const paths=qa('.riverPath'), riverCorePath=q('#riverSample');
@@ -344,8 +347,8 @@
   function hydrateMapScene(){
     if(mapSceneHydrated)return;
     mapSceneHydrated=true;
-    const src=mapScene.dataset.bg;if(!src)return;
-    const img=new Image();img.decoding='async';img.onload=()=>{mapScene.style.backgroundImage=`url("${src}")`};img.src=src;
+    const src=mapTerrain.dataset.bg;if(!src)return;
+    const img=new Image();img.decoding='async';img.onload=()=>{mapTerrain.style.backgroundImage=`url("${src}")`;riverStrip.src=src};img.src=src;
   }
 
   // 旧版开场的加载动画：素材仍然是原来的河面、两岸卡纸和桥梁，
@@ -520,14 +523,17 @@
   }
   function renderParticles(p,w,h,column){
     // 先从文字笔画中剥离，三秒惯性段集中完成向河道的迁徙；地图开始后才逐渐退场。
-    const inT=smooth(invlerp(.32,.46,p)), travelT=smooth(invlerp(.40,.64,p)), reach=smooth(invlerp(.58,.84,p)), outT=1-smooth(invlerp(.80,.92,p));
+    const inT=smooth(invlerp(.32,.46,p)), travelT=smooth(invlerp(.40,.64,p)), reach=invlerp(.58,.84,p), outT=1-smooth(invlerp(.80,.92,p));
     particleLayer.style.opacity=clamp(inT*outT).toFixed(3);
     particles.forEach((item,i)=>{
       const startX=w/2 + item.px + (item.seed-.5)*4;
       const startY=h/2 + column[item.group][1] + item.py + (item.seed-.5)*4;
       const lead=clamp((travelT-item.targetT*.20)/.80);
       // 粒子从字位中心（t=0.46）向河道两端扩散，与金线从中间向两端生长同步
-      const [endX,endY]=riverPoint(.46+(item.targetT-.46)*reach,w,h);
+      const pointT=clamp(.46+(item.targetT-.46)*reach+(item.seed-.5)*.012*reach);
+      const [riverX,riverY]=riverPoint(pointT,w,h);
+      const riverWidth=(5+14*(.5+.5*Math.sin(item.targetT*22+item.seed*5)))*reach;
+      const endX=riverX+(item.seed-.5)*riverWidth,endY=riverY+(item.seed-.5)*riverWidth*.14;
       const driftX=(1-lead)*Math.sin(item.seed*31+p*18)*8;
       const driftY=(1-lead)*Math.cos(item.seed*27+p*13)*5;
       if(Math.abs(lead-(item._lead??-1))>0.0015){item._lead=lead;item.el.style.transform=`translate3d(${mix(startX,endX,lead)+driftX}px,${mix(startY,endY,lead)+driftY}px,0) scale(${mix(1,1.18,lead)})`;}
@@ -549,11 +555,13 @@
     else if(p<.46){const t=smooth(invlerp(.40,.46,p));glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,1-t,1.15,0))}
     else glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,0,1.8,0));
     renderParticles(p,w,h,column);
-    // 粒子落入真实江面，旧 SVG 只保留作粒子路径采样，不再显示“发光面条”。
-    const mapT=smooth(invlerp(.58,.78,p));
+    // 河流不是背景淡入：先由中心粒子向上下展开同一条透明河道，完整地图最后才出现。
+    const riverT=invlerp(.64,.84,p), terrainT=smooth(invlerp(.80,.96,p));
     river.style.opacity='0';
-    mapScene.style.opacity=mapT.toFixed(3);mapScene.style.transform=`scale(${mix(1.075,1.008,mapT)}) translateY(${mix(7,0,mapT)}px)`;
-    maptex.style.opacity=(smooth(invlerp(.70,.86,p))*.14).toFixed(3);
+    mapScene.style.opacity=riverT>.001?'1':'0';mapScene.style.transform=`scale(${mix(1.055,1.008,riverT)}) translateY(${mix(6,0,riverT)}px)`;
+    const crop=(50*(1-riverT)).toFixed(3);riverStrip.style.clipPath=`inset(${crop}% 0 ${crop}% 0)`;
+    mapTerrain.style.opacity=(terrainT*.74).toFixed(3);mapTerrain.style.transform=`scale(${mix(1.045,1.006,terrainT)})`;
+    maptex.style.opacity=(smooth(invlerp(.84,.96,p))*.12).toFixed(3);
     // 每章不是“突然弹出”：进入时轻微靠近、亮起，然后顺势回到正常阅读比例。
     chapters.forEach((c,i)=>{
       const start=.84+i*.022,end=.91+i*.016,t=ease(invlerp(start,end,p)),side=c.classList.contains('left')?-1:1;
@@ -626,7 +634,7 @@
     if(overviewPhase==='inertia')return introMotion.p;
     // 惯性结束后重新以当下位置为锚点，避免用户在三秒期间的惯性滚动直接跳过地图。
     const mapSpan=Math.max(1050,innerHeight*1.35);
-    return INTRO_AUTO_END+(1-INTRO_AUTO_END)*smooth(clamp((y-(mapScrollAnchor??y))/mapSpan));
+    return INTRO_AUTO_END+(1-INTRO_AUTO_END)*clamp((y-(mapScrollAnchor??y))/mapSpan);
   }
   function updateOverviewTarget(){overviewScrollY=scrollY;target=remapOverviewScroll()}
   function openChapter(index){
