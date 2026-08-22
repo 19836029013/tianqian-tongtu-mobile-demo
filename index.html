@@ -68,7 +68,8 @@
 
   .particleLayer{z-index:8;pointer-events:none;opacity:0;filter:drop-shadow(0 0 5px rgba(240,202,126,.62));will-change:opacity}
   .particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:radial-gradient(circle,#fff4c9 0 22%,#e6b766 48%,transparent 76%);will-change:transform,opacity}
-  .particle::after{content:"";position:absolute;inset:-2px;border-radius:50%;background:#e9bb6b44;filter:blur(1px)}
+  /* 光晕由父层统一处理，去掉每颗粒子单独的 blur，手机端合成更稳定。 */
+  .particle::after{display:none}
 
   .riverLayer{z-index:5;opacity:0;pointer-events:none;filter:drop-shadow(0 0 9px rgba(242,204,128,.45))}
   .riverSvg{width:100%;height:100%;overflow:visible}
@@ -419,7 +420,7 @@
 
   // 粒子不是独立的装饰：每一颗都采样自“天堑通途”的真实笔画像素，
   // 滚动时从笔画边缘剥离、汇入同一条江流路径。
-  const particleCount=192, particles=[];
+  const particleCount=128, particles=[];
   const glyphChars=['天','堑','通','途'];
   const glyphFontPx=parseFloat(getComputedStyle(glyphs[0]).fontSize)||150;
   function sampleGlyphPixels(char){
@@ -514,13 +515,14 @@
       const [endX,endY]=riverPoint(.46+(item.targetT-.46)*reach,w,h);
       const driftX=(1-lead)*Math.sin(item.seed*31+p*18)*8;
       const driftY=(1-lead)*Math.cos(item.seed*27+p*13)*5;
-      if(Math.abs(lead-(item._lead??-1))>0.002){item._lead=lead;item.el.style.transform=`translate(${mix(startX,endX,lead)+driftX}px,${mix(startY,endY,lead)+driftY}px) scale(${mix(1,1.18,lead)})`;}
-      item.el.style.opacity=clamp(outT*(.65+.35*lead)*(i%7===0?1:.8)).toFixed(3);
+      if(Math.abs(lead-(item._lead??-1))>0.0015){item._lead=lead;item.el.style.transform=`translate3d(${mix(startX,endX,lead)+driftX}px,${mix(startY,endY,lead)+driftY}px,0) scale(${mix(1,1.18,lead)})`;}
+      const opacity=clamp(outT*(.65+.35*lead)*(i%7===0?1:.8));
+      if(Math.abs(opacity-(item._opacity??-1))>.002){item._opacity=opacity;item.el.style.opacity=opacity.toFixed(3)}
     });
   }
   function renderOverview(p){
     // 滑动停止后不再重复写入几百个粒子节点，移动时仍保持亚百分比级别的更新。
-    if(Math.abs(p-lastOverviewRender)<.0005)return;
+    if(Math.abs(p-lastOverviewRender)<.0001)return;
     lastOverviewRender=p;
     document.documentElement.style.setProperty('--p',p.toFixed(4));
     const vals=[bgOpacity(p,.07,.28),bgOpacity(p,.35,.25),bgOpacity(p,.63,.26),bgOpacity(p,.92,.28)];
@@ -533,9 +535,10 @@
     else glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,0,1.8,0));
     renderParticles(p,w,h,column);
     const lineT=smooth(invlerp(.44,.78,p));river.style.opacity=smooth(invlerp(.43,.54,p));paths.forEach((path,i)=>path.style.strokeDashoffset=(1-lineT*(i>=4?.94:1)).toFixed(3));maptex.style.opacity=(smooth(invlerp(.48,.76,p))*.9).toFixed(3);
-    chapters.forEach((c,i)=>{const t=ease(invlerp(.62+i*.045,.73+i*.045,p)),side=c.classList.contains('left')?-1:1;c.style.opacity=t;c.style.transform=`translate(${mix(side*10,0,t)}px,${mix(16,0,t)}px) scale(${mix(.97,1,t)})`;c.style.filter=`blur(${mix(3,0,t)}px)`});
-    brand.style.opacity=smooth(invlerp(.70,.88,p));stageNum.style.opacity=smooth(invlerp(.74,.92,p));rail.style.opacity=smooth(invlerp(.76,.93,p));
-    hint.style.opacity=Math.max((1-smooth(invlerp(.10,.28,p)))*.78,smooth(invlerp(.80,.96,p))*.72);hint.textContent=p>.82?'点击章节预览 · 上下滑动回看':'向上滑动 · 展开百年武汉';debug.textContent=`总览 ${(p*100).toFixed(1)}%`;
+    // 地图完成后再出现章节，避免在“标题 → 河流 → 地图”的关键段抢画面。
+    chapters.forEach((c,i)=>{const t=ease(invlerp(.80+i*.03,.89+i*.02,p)),side=c.classList.contains('left')?-1:1;c.style.opacity=t;c.style.transform=`translate(${mix(side*10,0,t)}px,${mix(16,0,t)}px) scale(${mix(.97,1,t)})`;c.style.filter=`blur(${mix(3,0,t)}px)`});
+    brand.style.opacity=smooth(invlerp(.80,.91,p));stageNum.style.opacity=smooth(invlerp(.84,.95,p));rail.style.opacity=smooth(invlerp(.86,.97,p));
+    hint.style.opacity=Math.max((1-smooth(invlerp(.10,.28,p)))*.78,smooth(invlerp(.87,.98,p))*.72);hint.textContent=p>.88?'点击章节预览 · 上下滑动回看':'向上滑动 · 展开百年武汉';debug.textContent=`总览 ${(p*100).toFixed(1)}%`;
   }
   function renderChapter(p){
     if(posterLocked){
@@ -564,12 +567,14 @@
     const cardsT=smooth(invlerp(.55,.90,p));indexCards.forEach((c,i)=>{const dir=[-1,1,-1,1][i],y=[-20,-15,22,17][i];c.style.opacity=cardsT;c.style.transform=`translate(${dir*mix(28,0,cardsT)}px,${mix(y,0,cardsT)}px) rotate(${dir*mix(2.2,0,cardsT)}deg) scale(${mix(.89,1,cardsT)})`;c.style.transitionDelay=`${i*40}ms`});
     const lineT=smooth(invlerp(.72,.98,p));timeline.style.opacity=lineT;timeline.style.transform=`translateY(${mix(18,0,lineT)}px)`;timelineLine.style.setProperty('--chapter-p',`${clamp((p-.72)/.26)*100}%`);chapterHint.style.opacity=p<.67?smooth(invlerp(.23,.43,p))*(1-smooth(invlerp(.50,.67,p))):0;chapterHUD.style.opacity=0;chapterView.style.setProperty('--chapter-p',p.toFixed(3));debug.textContent=`第一章 ${(p*100).toFixed(1)}% · ${mode}`;
   }
-  // 手机上约 160px（约四厘米）的上滑就完成“天堑通途 → 地图”这一段；
-  // 后半段再把剩余进度均匀展开，避免用户必须反复从屏幕底部起手。
+  // 手机上约 160px（约四厘米）的上滑完整走完“天堑通途 → 河流 → 地图”。
+  // 使用 S 曲线而不是线性跳转，手势快时也会保留一段可见的连续过渡。
   function remapOverviewScroll(raw){
     const max=document.documentElement.scrollHeight-innerHeight;
     const fastSpan=clamp(160/Math.max(1,max),.14,.24);
-    return raw<=fastSpan?clamp(raw/fastSpan*.5):clamp(.5+(raw-fastSpan)/(1-fastSpan)*.5);
+    const mapEnd=.78;
+    if(raw<=fastSpan)return mapEnd*smooth(raw/fastSpan);
+    return mapEnd+(1-mapEnd)*smooth((raw-fastSpan)/(1-fastSpan));
   }
   function updateOverviewTarget(){const max=document.documentElement.scrollHeight-innerHeight;const raw=max?clamp(scrollY/max):0;target=remapOverviewScroll(raw)}
   function openChapter(index){
@@ -594,7 +599,7 @@
       window.scrollTo(0,0);target=0;current=0;lastOverviewRender=-1;updateOverviewTarget();renderOverview(0);
     },780);
   }
-  function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){current=target;renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
+  function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){const follow=1-Math.exp(-dt/90);current+=(target-current)*follow;if(Math.abs(target-current)<.00005)current=target;renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
   addEventListener('scroll',()=>{if(mode==='overview')updateOverviewTarget()},{passive:true});addEventListener('resize',()=>{if(mode==='overview')updateOverviewTarget()});chapterView.addEventListener('wheel',chapterWheel,{passive:false});chapterView.addEventListener('pointerdown',pointerDown);chapterView.addEventListener('pointermove',pointerMove,{passive:false});chapterView.addEventListener('pointerup',pointerUp);chapterView.addEventListener('pointercancel',pointerUp);
   q('.back').addEventListener('click',closeChapter);q('.detailClose').addEventListener('click',()=>detailPanel.classList.remove('open'));detailPanel.addEventListener('click',e=>{if(e.target===detailPanel)detailPanel.classList.remove('open')});indexCards.forEach(c=>c.addEventListener('click',e=>{e.stopPropagation();showDetail(c.dataset.detail)}));chapters.forEach((c,i)=>c.addEventListener('click',()=>openChapter(i)));
   loadingStart.addEventListener('click',enterOverview);
