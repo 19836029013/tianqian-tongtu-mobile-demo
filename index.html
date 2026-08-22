@@ -47,10 +47,10 @@
     repeating-linear-gradient(102deg,transparent 0 73px,rgba(208,177,119,.025) 74px 75px);
     mix-blend-mode:screen;transform:scale(1.06)
   }
-  /* 同一张江流素材分成两层：先被粒子轨迹揭开河面，最后才淡入完整旧地图。 */
+  /* 地图底纹与透明河流是两张独立素材；河流的成形由粒子完成，不使用上下裁切遮罩。 */
   .mapTerrain{z-index:2;opacity:0;background-position:center;background-size:cover;background-repeat:no-repeat;filter:brightness(.72) contrast(1.06) saturate(.76);transform:scale(1.04);will-change:opacity,transform}
   .mapScene{z-index:3;opacity:0;overflow:hidden;filter:brightness(.87) contrast(1.06) saturate(.84);transform:scale(1.06);will-change:opacity,transform}
-  .riverStrip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;clip-path:inset(50% 0 50% 0);will-change:clip-path,transform}
+  .riverStrip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;will-change:opacity,transform}
   .fog{z-index:4;pointer-events:none;mix-blend-mode:screen;opacity:.18;filter:blur(18px)}
   .fog::before,.fog::after{content:"";position:absolute;width:78%;height:24%;border-radius:50%;background:radial-gradient(ellipse,rgba(221,192,137,.18),rgba(221,192,137,.05) 46%,transparent 72%);animation:drift 12s ease-in-out infinite alternate}
   .fog::before{left:-24%;top:40%}.fog::after{right:-28%;top:58%;animation-delay:-5s}
@@ -71,6 +71,7 @@
   .glyph::after{content:"";position:absolute;inset:4% 10%;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);mix-blend-mode:overlay;opacity:.3}
 
   .particleLayer{z-index:8;pointer-events:none;opacity:0;filter:drop-shadow(0 0 5px rgba(240,202,126,.62));will-change:opacity}
+  .particleCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:contents}
   .particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:radial-gradient(circle,#fff4c9 0 22%,#e6b766 48%,transparent 76%);will-change:transform,opacity}
   /* 光晕由父层统一处理，去掉每颗粒子单独的 blur，手机端合成更稳定。 */
   .particle::after{display:none}
@@ -231,7 +232,7 @@
       <span class="glyph g0">天</span><span class="glyph g1">堑</span><span class="glyph g2">通</span><span class="glyph g3">途</span>
     </div>
 
-    <div class="particleLayer" aria-hidden="true"></div>
+    <div class="particleLayer" aria-hidden="true"><canvas class="particleCanvas"></canvas></div>
 
     <div class="riverLayer" aria-hidden="true">
       <svg class="riverSvg" viewBox="0 0 100 1000" preserveAspectRatio="none">
@@ -324,7 +325,7 @@
   const smooth=t=>t*t*(3-2*t);
   const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
   const stage=q('.stage'), glyphs=qa('.glyph'), bgs=qa('.bg'), chapters=qa('.chapter');
-  const river=q('.riverLayer'), particleLayer=q('.particleLayer'), mapTerrain=q('.mapTerrain'), mapScene=q('.mapScene'), riverStrip=q('.riverStrip'), maptex=q('.maptexture'), brand=q('.brand'), hint=q('.hint'), rail=q('.progress'), stageNum=q('.stageNum'), debug=q('.debug');
+  const river=q('.riverLayer'), particleLayer=q('.particleLayer'), particleCanvas=q('.particleCanvas'), particleCtx=particleCanvas.getContext('2d'), mapTerrain=q('.mapTerrain'), mapScene=q('.mapScene'), riverStrip=q('.riverStrip'), maptex=q('.maptexture'), brand=q('.brand'), hint=q('.hint'), rail=q('.progress'), stageNum=q('.stageNum'), debug=q('.debug');
   const loadingOverlay=q('.loadingOverlay'), loadingBankLayer=q('.loadingBankLayer'), loadingBridgeMemory=q('.loadingBridgeMemory'), loadingBridgeMain=q('.loadingBridgeMain'), loadingOcclusion=q('.loadingOcclusion');
   const loadingFill=q('.loadingFill'), loadingThumb=q('.loadingThumb'), loadingPercent=q('.loadingPercent'), loadingState=q('.loadingState'), loadingCopy=q('.loadingCopy'), loadingStart=q('.loadingStart');
   const paths=qa('.riverPath'), riverCorePath=q('#riverSample');
@@ -349,7 +350,7 @@
     mapSceneHydrated=true;
     const mapSrc=mapTerrain.dataset.bg,riverSrc=riverStrip.dataset.src;
     if(mapSrc){const terrainImage=new Image();terrainImage.decoding='async';terrainImage.onload=()=>{mapTerrain.style.backgroundImage=`url("${mapSrc}")`};terrainImage.src=mapSrc}
-    if(riverSrc){const riverImage=new Image();riverImage.decoding='async';riverImage.onload=()=>{riverStrip.src=riverSrc};riverImage.src=riverSrc}
+    if(riverSrc){const riverImage=new Image();riverImage.decoding='async';riverImage.onload=()=>{riverStrip.src=riverSrc;prepareRiverParticleTargets(riverImage)};riverImage.src=riverSrc}
   }
 
   // 旧版开场的加载动画：素材仍然是原来的河面、两岸卡纸和桥梁，
@@ -433,9 +434,9 @@
     }else{renderLoading(100)}
   }
 
-  // 粒子不是独立的装饰：每一颗都采样自“天堑通途”的真实笔画像素，
-  // 滚动时从笔画边缘剥离、汇入同一条江流路径。
-  const particleCount=128, particles=[];
+  // 粒子不是独立的装饰：先采样“天堑通途”的字形，再重排到透明河流的真实像素。
+  // 使用一张 canvas 绘制，避免几百个 DOM 节点在手机上逐个写 transform 造成卡顿。
+  const particleCount=520, particles=[];
   const glyphChars=['天','堑','通','途'];
   const glyphFontPx=parseFloat(getComputedStyle(glyphs[0]).fontSize)||150;
   function sampleGlyphPixels(char){
@@ -456,13 +457,28 @@
   try{glyphChars.forEach(ch=>glyphPointSets.push(sampleGlyphPixels(ch)))}catch(e){}
   // 采样坐标 → 屏幕坐标：字形竖排收敛后 scale=.52
   const glyphToScreen=.52*(glyphFontPx/(glyphFontPx*1.35));
-  const perChar=Math.ceil(particleCount/4);
+  let riverParticleTargets=[];
+  function prepareRiverParticleTargets(image){
+    const sampleW=220,sampleH=Math.max(1,Math.round(sampleW*(image.naturalHeight/image.naturalWidth)));
+    const sampleCanvas=document.createElement('canvas');sampleCanvas.width=sampleW;sampleCanvas.height=sampleH;
+    const sampleCtx=sampleCanvas.getContext('2d',{willReadFrequently:true});
+    sampleCtx.clearRect(0,0,sampleW,sampleH);sampleCtx.drawImage(image,0,0,sampleW,sampleH);
+    const data=sampleCtx.getImageData(0,0,sampleW,sampleH).data, candidates=[];
+    for(let y=0;y<sampleH;y+=2){
+      for(let x=0;x<sampleW;x+=2){
+        const idx=(y*sampleW+x)*4,a=data[idx+3];
+        if(a>38)candidates.push({x:x/sampleW,y:y/sampleH,r:data[idx],g:data[idx+1],b:data[idx+2],a:a/255});
+      }
+    }
+    if(!candidates.length)return;
+    // 先按纵向均匀取样，避免粒子集中在某一处；中心附近的点会更早出现。
+    riverParticleTargets=Array.from({length:particleCount},(_,i)=>candidates[Math.floor((i+.5)*candidates.length/particleCount)%candidates.length]);
+  }
   for(let i=0;i<particleCount;i++){
-    const el=document.createElement('i');el.className='particle';particleLayer.appendChild(el);
     const seed=(i*0.61803398875)%1, group=i%4;
     const pts=glyphPointSets[group]||[];
     const pt=pts.length?pts[i%pts.length]:[(seed-.5)*40,(seed-.5)*24];
-    particles.push({el,seed,group,px:pt[0]*glyphToScreen,py:pt[1]*glyphToScreen,targetT:clamp((i/(particleCount-1))*.98 + (seed-.5)*.035)});
+    particles.push({seed,group,px:pt[0]*glyphToScreen,py:pt[1]*glyphToScreen,targetT:clamp((i/(particleCount-1))*.98 + (seed-.5)*.035)});
   }
 
   let mode='overview', current=0, target=0, chapterCurrent=0, chapterTarget=0, last=0, lastOverviewRender=-1;
@@ -522,24 +538,36 @@
     const point=riverCorePath.getPointAtLength(riverCorePath.getTotalLength()*clamp(t));
     return [point.x/100*w,point.y/1000*h];
   }
+  let particleCanvasW=0,particleCanvasH=0;
+  function resizeParticleCanvas(w,h){
+    const dpr=Math.min(window.devicePixelRatio||1,1.5),width=Math.max(1,Math.round(w*dpr)),height=Math.max(1,Math.round(h*dpr));
+    if(width===particleCanvasW&&height===particleCanvasH)return;
+    particleCanvasW=width;particleCanvasH=height;particleCanvas.width=width;particleCanvas.height=height;particleCtx.setTransform(dpr,0,0,dpr,0,0);
+  }
   function renderParticles(p,w,h,column){
-    // 先从文字笔画中剥离，三秒惯性段集中完成向河道的迁徙；地图开始后才逐渐退场。
-    const inT=smooth(invlerp(.32,.46,p)), travelT=smooth(invlerp(.40,.64,p)), reach=invlerp(.58,.84,p), outT=1-smooth(invlerp(.80,.92,p));
-    particleLayer.style.opacity=clamp(inT*outT).toFixed(3);
+    // 第一段：字形剥离成粒子；第二段：粒子从屏幕中心向外重排成透明河流。
+    const scatterT=smooth(invlerp(.32,.47,p)),morphT=smooth(invlerp(.45,.76,p)),riverFade=smooth(invlerp(.70,.83,p));
+    particleLayer.style.opacity=clamp(scatterT*(1-.28*riverFade)).toFixed(3);
+    resizeParticleCanvas(w,h);particleCtx.clearRect(0,0,w,h);
     particles.forEach((item,i)=>{
       const startX=w/2 + item.px + (item.seed-.5)*4;
       const startY=h/2 + column[item.group][1] + item.py + (item.seed-.5)*4;
-      const lead=clamp((travelT-item.targetT*.20)/.80);
-      // 粒子从字位中心（t=0.46）向河道两端扩散，与金线从中间向两端生长同步
-      const pointT=clamp(.46+(item.targetT-.46)*reach+(item.seed-.5)*.012*reach);
-      const [riverX,riverY]=riverPoint(pointT,w,h);
-      const riverWidth=(5+14*(.5+.5*Math.sin(item.targetT*22+item.seed*5)))*reach;
-      const endX=riverX+(item.seed-.5)*riverWidth,endY=riverY+(item.seed-.5)*riverWidth*.14;
-      const driftX=(1-lead)*Math.sin(item.seed*31+p*18)*8;
-      const driftY=(1-lead)*Math.cos(item.seed*27+p*13)*5;
-      if(Math.abs(lead-(item._lead??-1))>0.0015){item._lead=lead;item.el.style.transform=`translate3d(${mix(startX,endX,lead)+driftX}px,${mix(startY,endY,lead)+driftY}px,0) scale(${mix(1,1.18,lead)})`;}
-      const opacity=clamp(outT*(.65+.35*lead)*(i%7===0?1:.8));
-      if(Math.abs(opacity-(item._opacity??-1))>.002){item._opacity=opacity;item.el.style.opacity=opacity.toFixed(3)}
+      const centerR=10+18*(.5+.5*Math.sin(item.seed*17));
+      const centerA=item.seed*Math.PI*2+p*.018;
+      const centerX=w/2+Math.cos(centerA)*centerR,centerY=h/2+Math.sin(centerA)*centerR;
+      const rt=riverParticleTargets[i];
+      let endX,endY,cr=242,cg=203,cb=126,ca=.9;
+      if(rt){endX=rt.x*w;endY=rt.y*h;cr=rt.r;cg=rt.g;cb=rt.b;ca=rt.a}
+      else {const [fallbackX,fallbackY]=riverPoint(item.targetT,w,h);endX=fallbackX;endY=fallbackY}
+      // 中心附近的河流像素先成形，越远离中心越晚到位，形成“由粒子展开河道”的方向感。
+      const delay=Math.abs(endY/h-.5)*.52,localMorph=clamp((morphT-delay)/(1-delay));
+      const scatteredX=mix(startX,centerX,scatterT),scatteredY=mix(startY,centerY,scatterT);
+      const orbit=(1-localMorph)*Math.sin(item.seed*23+p*18)*7;
+      const riverX=mix(centerX,endX,localMorph)+orbit,riverY=mix(centerY,endY,localMorph)+Math.cos(item.seed*19+p*14)*(1-localMorph)*5;
+      const x=mix(scatteredX,riverX,localMorph),y=mix(scatteredY,riverY,localMorph);
+      const alpha=clamp((.72+.28*localMorph)*(1-.18*riverFade)+.12*riverFade)*ca;
+      const radius=(1.05+1.1*(.5+.5*Math.sin(item.seed*29+p*8)))*(1+.28*localMorph);
+      particleCtx.beginPath();particleCtx.arc(x,y,radius,0,Math.PI*2);particleCtx.fillStyle=`rgba(${Math.round(cr)},${Math.round(cg)},${Math.round(cb)},${alpha.toFixed(3)})`;particleCtx.fill();
     });
   }
   function renderOverview(p){
@@ -556,11 +584,11 @@
     else if(p<.46){const t=smooth(invlerp(.40,.46,p));glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,1-t,1.15,0))}
     else glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,0,1.8,0));
     renderParticles(p,w,h,column);
-    // 河流不是背景淡入：先由中心粒子向上下展开同一条透明河道，完整地图最后才出现。
-    const riverT=invlerp(.64,.84,p), terrainT=smooth(invlerp(.80,.96,p));
+    // 河流不再使用从上到下的遮罩：粒子先在中心汇聚，再按透明河流像素向上下两端重排，最后才显出河流纹理。
+    const riverT=smooth(invlerp(.48,.82,p)),riverTextureT=smooth(invlerp(.70,.84,p)),terrainT=smooth(invlerp(.80,.96,p));
     river.style.opacity='0';
-    mapScene.style.opacity=riverT>.001?'1':'0';mapScene.style.transform=`scale(${mix(1.055,1.008,riverT)}) translateY(${mix(6,0,riverT)}px)`;
-    const crop=(50*(1-riverT)).toFixed(3);riverStrip.style.clipPath=`inset(${crop}% 0 ${crop}% 0)`;
+    mapScene.style.opacity=riverTextureT>.001?'1':'0';mapScene.style.transform=`scale(${mix(1.06,1.008,riverTextureT)})`;
+    riverStrip.style.opacity=riverTextureT.toFixed(3);riverStrip.style.transform=`scale(${mix(1.018,1,riverTextureT)})`;
     mapTerrain.style.opacity=(terrainT*.74).toFixed(3);mapTerrain.style.transform=`scale(${mix(1.045,1.006,terrainT)})`;
     maptex.style.opacity=(smooth(invlerp(.84,.96,p))*.12).toFixed(3);
     // 每章不是“突然弹出”：进入时轻微靠近、亮起，然后顺势回到正常阅读比例。
