@@ -33,7 +33,7 @@
     .stage{inset:0;width:100%;height:100%;border-radius:0;box-shadow:none}
   }
 
-  .backdrop,.veil,.maptexture,.fog,.riverLayer,.particleLayer,.chapters,.titleWrap,.micro,.hud{position:absolute;inset:0}
+  .backdrop,.veil,.mapScene,.maptexture,.fog,.riverLayer,.particleLayer,.chapters,.titleWrap,.micro,.hud{position:absolute;inset:0}
   .backdrop{z-index:0}
   .bg{position:absolute;inset:-3%;background-size:cover;background-position:center;opacity:0;filter:brightness(.46) saturate(.72) sepia(.14) blur(.6px);transform:scale(1.06);will-change:opacity,transform,filter}
   /* 背景图改为进入总览后再注入，首屏加载不再同时解码四张大图。 */
@@ -47,6 +47,8 @@
     repeating-linear-gradient(102deg,transparent 0 73px,rgba(208,177,119,.025) 74px 75px);
     mix-blend-mode:screen;transform:scale(1.06)
   }
+  /* 地图段采用完整江面素材：河流有岸线、滩涂、桥和水面，不再是一条悬浮金线。 */
+  .mapScene{z-index:3;opacity:0;background-position:center;background-size:cover;background-repeat:no-repeat;filter:brightness(.78) contrast(1.05) saturate(.78);transform:scale(1.06);will-change:opacity,transform,filter}
   .fog{z-index:4;pointer-events:none;mix-blend-mode:screen;opacity:.18;filter:blur(18px)}
   .fog::before,.fog::after{content:"";position:absolute;width:78%;height:24%;border-radius:50%;background:radial-gradient(ellipse,rgba(221,192,137,.18),rgba(221,192,137,.05) 46%,transparent 72%);animation:drift 12s ease-in-out infinite alternate}
   .fog::before{left:-24%;top:40%}.fog::after{right:-28%;top:58%;animation-delay:-5s}
@@ -109,10 +111,10 @@
 
   /* --- 原始加载动画：两岸、桥梁、进度条先完成，再进入 DeepSeek 总览 --- */
   body.loading-mode{height:100vh;overflow:hidden}
-  body.loading-mode .backdrop,body.loading-mode .veil,body.loading-mode .maptexture,body.loading-mode .fog,
+  body.loading-mode .backdrop,body.loading-mode .veil,body.loading-mode .mapScene,body.loading-mode .maptexture,body.loading-mode .fog,
   body.loading-mode .riverLayer,body.loading-mode .particleLayer,body.loading-mode .chapters,body.loading-mode .titleWrap,
   body.loading-mode .micro,body.loading-mode .hud,
-  body.loading-exiting .backdrop,body.loading-exiting .veil,body.loading-exiting .maptexture,body.loading-exiting .fog,
+  body.loading-exiting .backdrop,body.loading-exiting .veil,body.loading-exiting .mapScene,body.loading-exiting .maptexture,body.loading-exiting .fog,
   body.loading-exiting .riverLayer,body.loading-exiting .particleLayer,body.loading-exiting .chapters,body.loading-exiting .titleWrap,
   body.loading-exiting .micro,body.loading-exiting .hud{visibility:hidden}
   .loadingOverlay{position:absolute;inset:0;z-index:50;overflow:hidden;background:#080705;color:#efe2c8;opacity:1;pointer-events:auto;transition:opacity .72s cubic-bezier(.22,1,.36,1),visibility .72s}
@@ -135,7 +137,7 @@
   .chapterView{position:absolute;inset:0;z-index:30;display:none;overflow:hidden;background:#17100a;color:#321b0d;pointer-events:none}
   body.chapter-mode{height:100vh;overflow:hidden}
   body.chapter-mode .chapterView{display:block;pointer-events:auto}
-  body.chapter-mode .backdrop,body.chapter-mode .veil,body.chapter-mode .maptexture,body.chapter-mode .fog,
+  body.chapter-mode .backdrop,body.chapter-mode .veil,body.chapter-mode .mapScene,body.chapter-mode .maptexture,body.chapter-mode .fog,
   body.chapter-mode .particleLayer,
   body.chapter-mode .titleWrap,body.chapter-mode .riverLayer,body.chapter-mode .chapters,body.chapter-mode .micro,
   body.chapter-mode .hud{opacity:0;pointer-events:none;transition:opacity .35s ease}
@@ -218,6 +220,7 @@
       <div class="bg bg1" data-bg="assets/keyframe-1.png"></div><div class="bg bg2" data-bg="assets/keyframe-2.png"></div><div class="bg bg3" data-bg="assets/keyframe-3.png"></div><div class="bg bg4" data-bg="assets/keyframe-4.png"></div>
     </div>
     <div class="veil"></div>
+    <div class="mapScene" data-bg="assets/overview-river-map-v1.webp" aria-hidden="true"></div>
     <div class="maptexture"></div>
     <div class="fog"></div>
 
@@ -318,7 +321,7 @@
   const smooth=t=>t*t*(3-2*t);
   const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
   const stage=q('.stage'), glyphs=qa('.glyph'), bgs=qa('.bg'), chapters=qa('.chapter');
-  const river=q('.riverLayer'), particleLayer=q('.particleLayer'), maptex=q('.maptexture'), brand=q('.brand'), hint=q('.hint'), rail=q('.progress'), stageNum=q('.stageNum'), debug=q('.debug');
+  const river=q('.riverLayer'), particleLayer=q('.particleLayer'), mapScene=q('.mapScene'), maptex=q('.maptexture'), brand=q('.brand'), hint=q('.hint'), rail=q('.progress'), stageNum=q('.stageNum'), debug=q('.debug');
   const loadingOverlay=q('.loadingOverlay'), loadingBankLayer=q('.loadingBankLayer'), loadingBridgeMemory=q('.loadingBridgeMemory'), loadingBridgeMain=q('.loadingBridgeMain'), loadingOcclusion=q('.loadingOcclusion');
   const loadingFill=q('.loadingFill'), loadingThumb=q('.loadingThumb'), loadingPercent=q('.loadingPercent'), loadingState=q('.loadingState'), loadingCopy=q('.loadingCopy'), loadingStart=q('.loadingStart');
   const paths=qa('.riverPath'), riverCorePath=q('#riverSample');
@@ -336,6 +339,14 @@
     else setTimeout(hydrate,120);
   }
   hydrateOverviewBackgrounds();
+  // 新地图不参与首屏预加载；用户触发文字→粒子后，有完整三秒可供浏览器解码。
+  let mapSceneHydrated=false;
+  function hydrateMapScene(){
+    if(mapSceneHydrated)return;
+    mapSceneHydrated=true;
+    const src=mapScene.dataset.bg;if(!src)return;
+    const img=new Image();img.decoding='async';img.onload=()=>{mapScene.style.backgroundImage=`url("${src}")`};img.src=src;
+  }
 
   // 旧版开场的加载动画：素材仍然是原来的河面、两岸卡纸和桥梁，
   // 但在这里作为 DeepSeek 总览的前置层运行，加载结束后无缝交给粒子河流。
@@ -452,7 +463,7 @@
 
   let mode='overview', current=0, target=0, chapterCurrent=0, chapterTarget=0, last=0, lastOverviewRender=-1;
   // 总览不是“一个滚动条硬拉到底”：先由手势推开标题，再由三秒惯性接手，最后才进入慢速地图。
-  const INTRO_MANUAL_END=.40, INTRO_AUTO_END=.64, INTRO_MANUAL_DISTANCE=152;
+  const INTRO_MANUAL_END=.32, INTRO_AUTO_END=.64, INTRO_MANUAL_DISTANCE=128;
   let overviewPhase='manual', introTween=null, introMotion={p:0}, mapScrollAnchor=null, overviewScrollY=0;
   let pointerActive=false, pointerY=0, wheelLock=false;
   const details={
@@ -538,7 +549,11 @@
     else if(p<.46){const t=smooth(invlerp(.40,.46,p));glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,1-t,1.15,0))}
     else glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,0,1.8,0));
     renderParticles(p,w,h,column);
-    const lineT=smooth(invlerp(.64,.84,p));river.style.opacity=smooth(invlerp(.62,.70,p));paths.forEach((path,i)=>path.style.strokeDashoffset=(1-lineT*(i>=4?.94:1)).toFixed(3));maptex.style.opacity=(smooth(invlerp(.68,.84,p))*.9).toFixed(3);
+    // 粒子落入真实江面，旧 SVG 只保留作粒子路径采样，不再显示“发光面条”。
+    const mapT=smooth(invlerp(.58,.78,p));
+    river.style.opacity='0';
+    mapScene.style.opacity=mapT.toFixed(3);mapScene.style.transform=`scale(${mix(1.075,1.008,mapT)}) translateY(${mix(7,0,mapT)}px)`;
+    maptex.style.opacity=(smooth(invlerp(.70,.86,p))*.14).toFixed(3);
     // 每章不是“突然弹出”：进入时轻微靠近、亮起，然后顺势回到正常阅读比例。
     chapters.forEach((c,i)=>{
       const start=.84+i*.022,end=.91+i*.016,t=ease(invlerp(start,end,p)),side=c.classList.contains('left')?-1:1;
@@ -588,6 +603,7 @@
     if(overviewPhase!=='manual')return;
     overviewPhase='inertia';
     introMotion.p=clamp(Math.max(current,target,INTRO_MANUAL_END),0,INTRO_AUTO_END);
+    hydrateMapScene();
     // 自动段不让浏览器的惯性把页面滚到地图末端；三秒结束后再从此处继续向上阅读。
     document.body.style.overflow='hidden';
     // GSAP 只写一个数值，实际画面仍只使用 transform / opacity；这样三秒惯性不会被滚动事件打断。
@@ -609,7 +625,7 @@
     }
     if(overviewPhase==='inertia')return introMotion.p;
     // 惯性结束后重新以当下位置为锚点，避免用户在三秒期间的惯性滚动直接跳过地图。
-    const mapSpan=Math.max(960,innerHeight*1.4);
+    const mapSpan=Math.max(1050,innerHeight*1.35);
     return INTRO_AUTO_END+(1-INTRO_AUTO_END)*smooth(clamp((y-(mapScrollAnchor??y))/mapSpan));
   }
   function updateOverviewTarget(){overviewScrollY=scrollY;target=remapOverviewScroll()}
@@ -635,7 +651,7 @@
       window.scrollTo(0,0);resetOverviewSequence();target=0;current=0;lastOverviewRender=-1;updateOverviewTarget();renderOverview(0);
     },780);
   }
-  function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){if(overviewPhase==='inertia')current=target;else{const follow=1-Math.exp(-dt/108);current+=(target-current)*follow;if(Math.abs(target-current)<.00005)current=target}renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
+  function loop(ts){const dt=Math.min(32,ts-(last||ts-16));last=ts;const k=1-Math.pow(.0015,dt/1000);if(mode==='overview'){if(overviewPhase==='inertia'||overviewPhase==='map')current=target;else{const follow=1-Math.exp(-dt/76);current+=(target-current)*follow;if(Math.abs(target-current)<.00005)current=target}renderOverview(current)}else{chapterCurrent+=(chapterTarget-chapterCurrent)*k;if(Math.abs(chapterTarget-chapterCurrent)<.00005)chapterCurrent=chapterTarget;renderChapter(chapterCurrent)}requestAnimationFrame(loop)}
   addEventListener('scroll',()=>{if(mode==='overview')updateOverviewTarget()},{passive:true});addEventListener('resize',()=>{if(mode==='overview')updateOverviewTarget()});chapterView.addEventListener('wheel',chapterWheel,{passive:false});chapterView.addEventListener('pointerdown',pointerDown);chapterView.addEventListener('pointermove',pointerMove,{passive:false});chapterView.addEventListener('pointerup',pointerUp);chapterView.addEventListener('pointercancel',pointerUp);
   q('.back').addEventListener('click',closeChapter);q('.detailClose').addEventListener('click',()=>detailPanel.classList.remove('open'));detailPanel.addEventListener('click',e=>{if(e.target===detailPanel)detailPanel.classList.remove('open')});indexCards.forEach(c=>c.addEventListener('click',e=>{e.stopPropagation();showDetail(c.dataset.detail)}));chapters.forEach((c,i)=>c.addEventListener('click',()=>openChapter(i)));
   loadingStart.addEventListener('click',enterOverview);
