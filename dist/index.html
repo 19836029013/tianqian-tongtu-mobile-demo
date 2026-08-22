@@ -50,7 +50,8 @@
   /* 地图底纹与透明河流是两张独立素材；河流的成形由粒子完成，不使用上下裁切遮罩。 */
   .mapTerrain{z-index:2;opacity:0;background-position:center;background-size:cover;background-repeat:no-repeat;filter:brightness(.72) contrast(1.06) saturate(.76);transform:scale(1.04);will-change:opacity,transform}
   .mapScene{z-index:3;opacity:0;overflow:hidden;filter:brightness(.87) contrast(1.06) saturate(.84);transform:scale(1.06);will-change:opacity,transform}
-  .riverStrip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;will-change:opacity,transform}
+  /* 透明河流只作为粒子采样源，最终画面不直接显示这张图。 */
+  .riverStrip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0!important;visibility:hidden;pointer-events:none}
   .fog{z-index:4;pointer-events:none;mix-blend-mode:screen;opacity:.18;filter:blur(18px)}
   .fog::before,.fog::after{content:"";position:absolute;width:78%;height:24%;border-radius:50%;background:radial-gradient(ellipse,rgba(221,192,137,.18),rgba(221,192,137,.05) 46%,transparent 72%);animation:drift 12s ease-in-out infinite alternate}
   .fog::before{left:-24%;top:40%}.fog::after{right:-28%;top:58%;animation-delay:-5s}
@@ -436,7 +437,7 @@
 
   // 粒子不是独立的装饰：先采样“天堑通途”的字形，再重排到透明河流的真实像素。
   // 使用一张 canvas 绘制，避免几百个 DOM 节点在手机上逐个写 transform 造成卡顿。
-  const particleCount=520, particles=[];
+  const particleCount=880, particles=[];
   const glyphChars=['天','堑','通','途'];
   const glyphFontPx=parseFloat(getComputedStyle(glyphs[0]).fontSize)||150;
   function sampleGlyphPixels(char){
@@ -546,8 +547,10 @@
   }
   function renderParticles(p,w,h,column){
     // 第一段：字形剥离成粒子；第二段：粒子从屏幕中心向外重排成透明河流。
-    const scatterT=smooth(invlerp(.32,.47,p)),morphT=smooth(invlerp(.45,.76,p)),riverFade=smooth(invlerp(.70,.83,p));
-    particleLayer.style.opacity=clamp(scatterT*(1-.28*riverFade)).toFixed(3);
+    const scatterT=smooth(invlerp(.32,.47,p)),morphT=smooth(invlerp(.45,.65,p));
+    // 河流成形后先“炸开”成水纹粒子，再在下一段重新聚回 PNG 的像素轮廓。
+    const burstIn=smooth(invlerp(.64,.71,p)),burstOut=smooth(invlerp(.71,.84,p)),burst=burstIn*(1-burstOut);
+    particleLayer.style.opacity=clamp(scatterT*(1-.28*burstOut)).toFixed(3);
     resizeParticleCanvas(w,h);particleCtx.clearRect(0,0,w,h);
     particles.forEach((item,i)=>{
       const startX=w/2 + item.px + (item.seed-.5)*4;
@@ -564,9 +567,11 @@
       const scatteredX=mix(startX,centerX,scatterT),scatteredY=mix(startY,centerY,scatterT);
       const orbit=(1-localMorph)*Math.sin(item.seed*23+p*18)*7;
       const riverX=mix(centerX,endX,localMorph)+orbit,riverY=mix(centerY,endY,localMorph)+Math.cos(item.seed*19+p*14)*(1-localMorph)*5;
-      const x=mix(scatteredX,riverX,localMorph),y=mix(scatteredY,riverY,localMorph);
-      const alpha=clamp((.72+.28*localMorph)*(1-.18*riverFade)+.12*riverFade)*ca;
-      const radius=(1.05+1.1*(.5+.5*Math.sin(item.seed*29+p*8)))*(1+.28*localMorph);
+      const burstAngle=item.seed*41.7+Math.sin(item.seed*13.1)*.8;
+      const burstRadius=(22+42*(.5+.5*Math.sin(item.seed*31.7)))*(1+Math.abs(endY/h-.5)*.7);
+      const x=riverX+Math.cos(burstAngle)*burstRadius*burst,y=riverY+Math.sin(burstAngle)*burstRadius*burst;
+      const alpha=clamp((.72+.28*localMorph)*(1-.18*burstOut)+.12*burstOut)*ca;
+      const radius=(1.08+1.22*(.5+.5*Math.sin(item.seed*29+p*8)))*(1+.28*localMorph);
       particleCtx.beginPath();particleCtx.arc(x,y,radius,0,Math.PI*2);particleCtx.fillStyle=`rgba(${Math.round(cr)},${Math.round(cg)},${Math.round(cb)},${alpha.toFixed(3)})`;particleCtx.fill();
     });
   }
@@ -585,10 +590,10 @@
     else glyphs.forEach((g,i)=>setGlyph(g,column[i][0],column[i][1],.52,0,1.8,0));
     renderParticles(p,w,h,column);
     // 河流不再使用从上到下的遮罩：粒子先在中心汇聚，再按透明河流像素向上下两端重排，最后才显出河流纹理。
-    const riverT=smooth(invlerp(.48,.82,p)),riverTextureT=smooth(invlerp(.70,.84,p)),terrainT=smooth(invlerp(.80,.96,p));
+    const terrainT=smooth(invlerp(.80,.96,p));
     river.style.opacity='0';
-    mapScene.style.opacity=riverTextureT>.001?'1':'0';mapScene.style.transform=`scale(${mix(1.06,1.008,riverTextureT)})`;
-    riverStrip.style.opacity=riverTextureT.toFixed(3);riverStrip.style.transform=`scale(${mix(1.018,1,riverTextureT)})`;
+    // 这里不提高河流图片透明度；它只负责提供像素坐标与颜色，最终河流由 canvas 粒子绘制。
+    mapScene.style.opacity='0';riverStrip.style.opacity='0';
     mapTerrain.style.opacity=(terrainT*.74).toFixed(3);mapTerrain.style.transform=`scale(${mix(1.045,1.006,terrainT)})`;
     maptex.style.opacity=(smooth(invlerp(.84,.96,p))*.12).toFixed(3);
     // 每章不是“突然弹出”：进入时轻微靠近、亮起，然后顺势回到正常阅读比例。
