@@ -223,7 +223,7 @@
     </div>
     <div class="veil"></div>
     <div class="mapTerrain" data-bg="assets/overview-river-map-v1.webp" aria-hidden="true"></div>
-    <div class="mapScene" aria-hidden="true"><img class="riverStrip" alt="" /></div>
+    <div class="mapScene" aria-hidden="true"><img class="riverStrip" data-src="assets/overview-river-cutout-v1.webp" alt="" /></div>
     <div class="maptexture"></div>
     <div class="fog"></div>
 
@@ -347,8 +347,9 @@
   function hydrateMapScene(){
     if(mapSceneHydrated)return;
     mapSceneHydrated=true;
-    const src=mapTerrain.dataset.bg;if(!src)return;
-    const img=new Image();img.decoding='async';img.onload=()=>{mapTerrain.style.backgroundImage=`url("${src}")`;riverStrip.src=src};img.src=src;
+    const mapSrc=mapTerrain.dataset.bg,riverSrc=riverStrip.dataset.src;
+    if(mapSrc){const terrainImage=new Image();terrainImage.decoding='async';terrainImage.onload=()=>{mapTerrain.style.backgroundImage=`url("${mapSrc}")`};terrainImage.src=mapSrc}
+    if(riverSrc){const riverImage=new Image();riverImage.decoding='async';riverImage.onload=()=>{riverStrip.src=riverSrc};riverImage.src=riverSrc}
   }
 
   // 旧版开场的加载动画：素材仍然是原来的河面、两岸卡纸和桥梁，
